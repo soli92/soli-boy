@@ -44,3 +44,6 @@ analytics/reports/
 # In CI: eseguire `npm run build && npx cap sync` prima di qualsiasi step nativo.
 packages/app/android/
 packages/app/ios/
+
+# EP-060 Fleet Health snapshot + reports (gitignored)
+.fleet-health/

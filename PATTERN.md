@@ -1,4 +1,5 @@
-# PATTERN — Agentic Factory `llm-wiki++` v2.32
+# PATTERN — Agentic Factory `llm-wiki++`
+<!-- version: see factory.config.yaml#pattern_version (authoritative source) -->
 
 > Contratto universale agent-agnostic. Qualsiasi runtime (Claude Code, OpenAI Assistants,
 > Cursor, Aider, Gemini, ChatGPT, …) che rispetti questo file può operare sul repo. Gli
@@ -8,7 +9,7 @@
 
 ## §0 — Identità & versione
 <!-- profiles: minimal, standard, full -->
-Pattern version: **2.27**.
+Pattern version: **2.40**. (authoritative source: `factory.config.yaml#pattern_version`)
 Origine: llm-wiki (Karpathy) + estensione PM/Arch + memory tree cross-conversazione + adapter `thin agents, fat skills` + execution layer L5 + topology + stack modes + VCS integration + sync adapters multi-sorgente (PDF, Figma, **repo esistenti**, **knowledge graph**) + publisher adapters multi-target (GitHub, GitLab, Jira, Linear, …) + parallel scheduler basato su DAG di dipendenze frontmatter + code quality review layer post-Develop con ruleset evolutivo stack-aware + multi-adapter scaffolding parallelo via registry manifest (v2.13) + **compression layer a due assi opt-in (output via Caveman, context via Graphify), consolidato in v2.15 con gate empirici Fase 1.5/3a riformulati come opt-in deferred (eseguibili a discrezione del derivatore su factory candidata, non bloccanti per il consolidamento)** + **FE Visual Oracle Integration opt-in (v2.17): variante Develop FE «Visual Verification» via skill `visual-oracle-protocol` + comando `/visual-oracle` + State Matrix nel DoD FE + ordering develop→visual-oracle→review; tutto opt-in via `factory.config.yaml.fe_correctness`, niente nuova invariante §7** + **A11y + UX/UI Integration opt-in (v2.18, EP-007/EP-008): capability `a11y` (Accessibility Testing WCAG 2.2 AA via tool `run_a11y_scan` + skill `accessibility-testing-protocol`) e `ux_ui` (Review & Design via `ux-ui-review-protocol` + `ux-ui-design-protocol`), ordering develop→visual-oracle→ux-ui-review→code-review** + **Task Analytics opt-in (v2.18, EP-009/EP-010): operazioni canoniche autonome di misurazione (`/analytics`) e stima (`/estimate`) costi/tempi; tutto opt-in via `factory.config.yaml.{a11y,ux_ui,analytics}`, niente nuova invariante §7** + **Hardening & Sustainability (v2.19, EP-012..017): §22 Release Governance (battle-test forcing function — gate `/release` + skill `release-validation-gate`, nessun tag senza ≥N RUN-REPORT validi, ADR-032..037) + §23 Complexity Budget & Deprecations (regola N:1, profili di adozione) + EP-013 Analytics Dogfooding (il framework si auto-misura, hook SessionEnd) + ADR-062 (criterio "run esterno denso") + ADR-063 (anti-fabbricazione review visiva, fail-loud su evidenza mancante); §22/§23 governance meta non scaffoldate in factory derivate (ADR-033 §C), niente nuova invariante §7 (resta 18)** + **FE Functional Oracle opt-in (v2.20, EP-018): operazione opzionale «Functional Oracle» che *esercita* il flusso reale dell'app (serve → fixture → interazione Playwright → asserzioni domain-agnostic → verdict deterministico, critic LLM solo advisory) — complementare a Visual Oracle (osserva il render) e UX/UI Review (giudica l'aspetto); chiude il failure mode «renderizza ma non funziona». Skill `functional-oracle-protocol` + `interaction-drive-protocol` + comando `/functional-oracle` + schema `acceptance-spec` (framework possiede schema+engine, progetto possiede contenuto) + dominio scheduler `functional-oracle`; tutto opt-in via `factory.config.yaml.fe_correctness.functional_oracle`, niente nuova invariante §7 (resta 18), ADR-065/066/067** + **Design Intelligence Layer opt-in (v2.21, EP-019): coordinamento tematico centralizzato (art-director DSL) + separazione LLM/generatore deterministico + gate reasoning-first + Critic/Judge Design + Intention Economy; §24 nuovo; niente nuova invariante §7 (resta 18), ADR-068..071** + **Token Ledger opt-in (v2.21, EP-022): visibilità token reali inline dopo ogni risposta con tool use via hook Stop + script `show-session-tokens.py`; sotto-blocco `analytics.token_ledger:` in `factory.config.yaml`** + **Semantic Drift Detection (v2.23, EP-031, research sprint): piramide a tre livelli (L1 staleness Check 4ag always-on + L2 LLM-judge + L3 embedding coseno opt-in); §25 nuovo; config `wiki_lint.semantic_check:`; skill `semantic-drift-scan-protocol` + comando `/semantic-drift-scan` (trigger manuale); convenzione frontmatter `pattern_section:`; ADR-EP031-001 GO-MODIFIED; niente nuova invariante §7 (resta 18)** + **Runtime Contextual Suggestions (v2.24, EP-033): capability push-based che inietta suggerimenti contestuali nel momento giusto, senza richiedere input esplicito. Tre artefatti: (A) Fase 6 Capability Relevance Check in `orchestrator.md` (6 regole, al `/run`); (B) sezione `## Suggerimento post-esecuzione` in `dev-handoff` (per-layer fe/be/db/qa/docs); (C) script `suggest-next.py` + hook Stop per copertura bypass `/run` (opt-in). Nessuna nuova invariante §7 (resta 18)** + **VCS Branch Awareness Layer opt-in (v2.25, EP-034): rende preciso e visibile «su quale branch sto / su quale devo stare» nei progetti multi-repo/submodule (problema dei due HEAD). Ciclo declare→inspect→align: skill `branch-resolver` (expected branch, single source of truth) + `vcs-preflight-protocol` (snapshot read-only) + comando `/vcs-status` + tabella dashboard `/run` + gate pre-dispatch `dev-protocol` Fase 0 + drift check in `vcs-handoff`; config `vcs.branch_awareness` (default off); invarianti locali §15 R.B7-R.B10; nessuna nuova invariante §7 (resta 18), ADR-EP034-001 GO** + **Prototype Generation Layer opt-in (v2.26, EP-035): cascata adattiva figma→penpot→react→html con fallback terminale html garantito (INV-1); skill `backend-resolver` + `prototype-generation-protocol` + `html-prototype-mapping` + `react-mapping`; agente `prototype-generator`; comandi `/prototype` + `/prototype-status`; config `prototyping:` (default off, R.P3); §27; INV-1..INV-6 locali; ADR-EP035-001..006 GO; backward compat totale v2.25** + **Tavola Rotonda opt-in (v2.27, EP-039): modalita' multi-agente collaborativa per problemi genuinamente complessi e multi-dominio; agente dedicato `tavola-rotonda-moderatore`; blackboard strutturato in `wiki/decisions/`; skill `tavola-rotonda-protocol` (5 fasi: Setup→Posizioni→Confronto→Convergenza→Sintesi); Critico con mandato anti-compiacenza; invarianti R.TR1-R.TR4 non overridabili; comando `/tavola-rotonda`; config `tavola_rotonda:` (default off); §28; ADR-EP039-001 GO; backward compat totale v2.26; benchmark self-consistency verdict `pass` (TSK-294)**.
 Scope: knowledge-base eseguibile **e** (opzionale) produzione codice tramite dev-agent o consumo umano dei task; integrazione esplicita con git per layout monorepo/submodule/sibling/external; ingestione L1 da fonti eterogenee tramite sub-agent Sync dedicati (incluso reverse-engineering di repo esistenti via `repo-sync`); pubblicazione opzionale di L3/L4 su tool esterni di project tracking tramite sub-agent Publisher (provider-agnostic); orchestrazione parallela di operazioni indipendenti sui livelli L1→L5 con safety-by-default (single-committer e conflict detection su `code_path`); valutazione qualitativa del codice prodotto a valle di Develop (idiomaticità, design, robustezza) tramite Code Reviewer opzionale con loop evaluator-optimizer bounded.
 Progetto host: **Soli Multi-Agents Factory** (`owner: soli92`, `language: it`).
@@ -127,8 +128,8 @@ Ogni runtime mappa questi ruoli ai propri costrutti (agenti, assistant, modes, �
   (non utenti delle factory derivate, §22.2). Pattern: [[fail-closed]] applicato alla
   governance di release. Vedi ADR-032 / ADR-033 / ADR-034 / ADR-036 / §22.
 
-**Operazioni canoniche analytics di misurazione (v2.18, opt-in EP-009)**. Cinque operazioni autonome, **tutte opt-in** via `factory.config.yaml.analytics.measurement.enabled: true` (default `false`, R.P3). A flag spento nessuna è invocata e la factory si comporta identica a v2.17. Non sono sub-step di `Develop` (a differenza di *Visual Verification*): sono operazioni canoniche autonome, invocate on-demand o periodicamente (es. cron settimanale `/analytics --sprint=current`). I tool sono script Bash/TS deterministici in `.claude/tools/analytics/*` (no MCP, coerente con ADR-008/ADR-014); le formule vivono nei tool, l'orchestrazione nella skill `cost-and-time-analytics` (thin-agent-fat-skill). Le invarianti elencate sono **invarianti operative della capability** (parallele alla regola di neutralità di EP-007), **non** invarianti di sistema §7.
-- **Task Analytics — Event Recording** = instrumentazione: registra un evento di task (started/finished/blocked) nell'event store `analytics/events/<YYYY-MM>.jsonl` (default JSONL append-only; SQLite opt-in — ADR-021). Tool `record_task_event` (`.claude/tools/analytics/record-event.{sh,ts}`, US-033). Schema logico evento (11 campi, verbatim ADR-021 §E): `task_id`, `project_id`, `parent_id`, `actor_type` (`agent|human`), `actor_id`, `task_type`, `state` (`started|finished|blocked`), `ts` (ISO 8601 UTC), `tokens` (`input/output/cache_read/cache_write`), `model` (`<<model_id>>` canonical, ADR-022), `tool_calls[]`. **Single-writer** logico: tutti gli emittenti (orchestrator hook, skill, dev-agent) invocano il tool, mai scrivono il file direttamente. **Invariante**: prezzi/tariffe mai hardcodati nell'evento (il pricing è risolto a valle dal costo, ADR-022). Vedi ADR-021 §E.
+**Operazioni canoniche analytics di misurazione (v2.18, opt-in EP-009)**. Cinque operazioni autonome, **tutte opt-in** via   `factory.config.yaml.analytics.measurement.enabled: true` (default `false`, R.P3). A flag spento nessuna è invocata e la factory si comporta identica a v2.17. Non sono sub-step di `Develop` (a differenza di *Visual Verification*): sono operazioni canoniche autonome, invocate on-demand o periodicamente (es. cron settimanale `/analytics --sprint=current`). I tool sono script Bash/TS deterministici in `tools/analytics/*` (canonici; `.claude/tools/analytics/*` è solo shim backward-compat — no MCP, coerente con ADR-008/ADR-014); le formule vivono nei tool, l'orchestrazione nella skill `cost-and-time-analytics` (thin-agent-fat-skill). Le invarianti elencate sono **invarianti operative della capability** (parallele alla regola di neutralità di EP-007), **non** invarianti di sistema §7.
+- **Task Analytics — Event Recording** = instrumentazione: registra un evento di task (started/finished/blocked) nell'event store `analytics/events/<YYYY-MM>.jsonl` (default JSONL append-only; SQLite opt-in — ADR-021). Tool `record_task_event` (`tools/analytics/record-event.{sh,ts}`, US-033). Schema logico evento (11 campi, verbatim ADR-021 §E): `task_id`, `project_id`, `parent_id`, `actor_type` (`agent|human`), `actor_id`, `task_type`, `state` (`started|finished|blocked`), `ts` (ISO 8601 UTC), `tokens` (`input/output/cache_read/cache_write`), `model` (`<<model_id>>` canonical, ADR-022), `tool_calls[]`. **Single-writer** logico: tutti gli emittenti (orchestrator hook, skill, dev-agent) invocano il tool, mai scrivono il file direttamente. **Invariante**: prezzi/tariffe mai hardcodati nell'evento (il pricing è risolto a valle dal costo, ADR-022). Vedi ADR-021 §E.
 - **Task Analytics — Agentic Cost** = calcolo deterministico del costo agentico di uno o più eventi. Tool `compute_agentic_cost` (US-034). **Invariante**: prezzi mai hardcodati — letti **solo** da `analytics/pricing.yaml` versionato (git history come storico autorevole, `valid_from` semi-aperto: un evento del 2026-01 è valutato col prezzo del 2026-01, mai col corrente). Formula concept §2.1 (token × prezzo-per-1M risolto al `ts` dell'evento). Resolution `<<model_id>>` (canonical + `aliases`) nella skill `cost-and-time-analytics` Step 2, fail-loud su modello sconosciuto. Vedi ADR-022.
 - **Task Analytics — Human Cost** = calcolo deterministico del costo umano. Tool `compute_human_cost` (US-034). Legge `analytics/rates.yaml` (rate card per ruolo, `valid_from` semi-aperto); `actor_id` → `role_id` via `actors_map` separato dalla rate card (no PII nel dato commerciale, ADR-023 §D). Formula concept §2.2 (`effort_hours` × tariffa-oraria risolta). **Invarianti**: (a) **`rate_basis` esplicito** (`fully-loaded | bill-rate`) dichiarato letteralmente in **ogni** report che usa la rate card (regola di trasparenza, ADR-023 §E); (b) **aggregazione minima N≥5** per dati personali (vedi `<<policy_dati>>` sotto, ADR-023 §C).
 
@@ -142,7 +143,7 @@ Ogni runtime mappa questi ruoli ai propri costrutti (agenti, assistant, modes, �
 
 **Operazione canonica analytics di stima (v2.18, opt-in EP-010)**. Operazione autonoma, **opt-in** via `factory.config.yaml.analytics.estimation.enabled: true` (default `false`, R.P3). A flag spento non è invocata e la factory si comporta identica a v2.17. Come le operazioni di misurazione (EP-009 sopra) non è un sub-step di `Develop`: è operazione canonica autonoma, invocata on-demand (es. `/estimate <scope>` pre-progetto). Funziona standalone ma con utilità degradata senza EP-009 (no dati storici → modalità PERT-only). Le invarianti elencate sono **invarianti operative della capability** (parallele alla regola di neutralità di EP-007 e all'invariante «mai medie» della misurazione), **non** invarianti di sistema §7.
 **Operazioni canoniche temporal awareness (v2.18, opt-in EP-011)**. Tre operazioni trasversali, **tutte opt-in** via `factory.config.yaml.temporal.enabled: true` + flag specifici (default `false`, R.P3). A flag spento nessuna è invocata e la factory si comporta identica a v2.17. Sono operazioni **trasversali** (cross-taggate nei flussi Develop / Scheduler / Handoff), non operazioni autonome come le analytics: modificano il *come* delle operazioni esistenti aggiungendo metadati temporali al loro flusso. **Nessuna nuova invariante §7** (R.P3). Vedi ADR-028 / ADR-029 / ADR-030 / ADR-031.
-- **Temporal Context Injection** = arricchimento del system prompt di ogni sub-agent con un blocco strutturato di contesto temporale (v2.18, EP-011, opt-in: `temporal.context_injection.enabled`). L'Orchestrator inietta: (a) un `session_id` (UUID-v4) generato al boot della sessione; (b) il `task_started_at` (UTC ISO-8601) al kickoff di ogni TSK; (c) un blocco YAML `TEMPORAL CONTEXT` con `current_utc`, `session_id`, `task_started_at`, `elapsed_ms` (wall-clock) calcolato via `.claude/tools/temporal/build-temporal-context.sh`. **Single-writer**: solo l'Orchestrator inietta questo blocco. A flag spento i sub-agent non ricevono il blocco (comportamento v2.17). Vedi ADR-030 §A.
+- **Temporal Context Injection** = arricchimento del system prompt di ogni sub-agent con un blocco strutturato di contesto temporale (v2.18, EP-011, opt-in: `temporal.context_injection.enabled`). L'Orchestrator inietta: (a) un `session_id` (UUID-v4) generato al boot della sessione; (b) il `task_started_at` (UTC ISO-8601) al kickoff di ogni TSK; (c) un blocco YAML `TEMPORAL CONTEXT` con `current_utc`, `session_id`, `task_started_at`, `elapsed_ms` (wall-clock) calcolato via `tools/temporal/build-temporal-context.sh`. **Single-writer**: solo l'Orchestrator inietta questo blocco. A flag spento i sub-agent non ricevono il blocco (comportamento v2.17). Vedi ADR-030 §A.
 - **Temporal Handoff** = blocco YAML strutturato `temporal_handoff:` obbligatorio nel payload di handoff tra agenti quando `temporal.handoff_protocol.enabled: true` (v2.18, EP-011, opt-in). **5 campi obbligatori**: `handoff_id`, `elapsed_ms`, `estimated_remaining_ms`, `completed_steps[]`, `pending_steps[]`, più `context_summary` (mai vuoto). Contratto invariante cross-skill (identico in `dev-handoff.md` e `vcs-handoff.md`, ADR-031 §A). Canale: Sub-agent → Orchestrator return (§20.2) — comprimibile con livello `full`/`ultra` (il campo `context_summary` non è marcato `DO NOT COMPRESS`). A flag spento: no-op (R.P3). Vedi ADR-031.
 - **Temporal State Tracking** = file di stato persistente per TSK XL o policy configurata (v2.18, EP-011, opt-in: `temporal.state_machine.enabled`). Formato JSON in `management/state/<TSK-id>.json`: `tsk_id`, `session_id`, `status` (`active | completed | suspended`), `task_started_at`, `last_updated_at`, `history[]` (append-only). Due modalità: `source: standalone` (agente scrive direttamente) o `source: events` (delega a `record-event.sh` + `rebuild-state-from-events.sh`). Activation policy: `always | estimate-xl (default) | never | explicit-only` (ADR-029 §B). Append-only enforce: `true` (default). **Single-writer logico**: un solo writer per TSK per volta. File versionati per audit (vedi `.gitignore` opt-out TSK-093). A flag spento: no-op (R.P3). Vedi ADR-028 / ADR-029.
 
@@ -183,7 +184,7 @@ Ogni runtime mappa questi ruoli ai propri costrutti (agenti, assistant, modes, �
   `hook Stop → show-session-tokens.py → transcript JSONL → pricing.yaml → display one-liner`
   - `hook Stop` (adapter Claude Code: `.claude/settings.json` `Stop` hook) invoca lo script
     Python dopo ogni risposta Claude.
-  - `show-session-tokens.py` (`.claude/tools/analytics/`) legge il transcript JSONL della
+  - `show-session-tokens.py` (`tools/analytics/`) legge il transcript JSONL della
     sessione corrente, somma i campi `message.usage` (input / output / cache_read /
     cache_write), risolve il prezzo da `analytics/pricing.yaml` (o fallback prefix-based),
     emette il one-liner `◉ TOKENS ...` su stdout (visibile in chat).
@@ -240,7 +241,7 @@ Ogni runtime mappa questi ruoli ai propri costrutti (agenti, assistant, modes, �
   resta esclusiva di EP-009/EP-013 (single-writer logico sull'event store, §3 Task Analytics).
 
   Vedi `analytics/pricing.yaml`, `analytics/PRIVACY.md` (ADR-040 §G), skill
-  `show-session-tokens.py` (`.claude/tools/analytics/`), CLAUDE.md §Token Ledger (EP-022).
+  `show-session-tokens.py` (`tools/analytics/`), CLAUDE.md §Token Ledger (EP-022).
 
 - **Project Estimation** = forecasting stack-agnostico del costo/durata di un progetto/EP via skill `project-estimation` (US-040) + tool `estimate_project` / `run_pert` / `run_monte_carlo` / `build_reference_class` (US-041). **Invariante non negoziabile «mai numero puntuale»**: ogni stima è **sempre un intervallo con livello di confidenza e assunzioni esplicite**, mai un valore singolo. Se il caller chiede un solo numero, la skill risponde col P85 + warning «Stima singola sconsigliata: range corretto P50=X, P85=Y» (mai eludere la regola). La regola è enforced **machine-checked** dallo schema, non per convenzione: l'output obbligatorio è il sub-schema `estimate:` con **6 campi obbligatori** (verbatim ADR-024 §E) — `method` (`RCF | PERT | monte-carlo | combined`), `intervals` (cost+duration con `p50`/`p85`, `p95` opzionale, monotonicità `p85 > p50`), `split_human_agentic` (`human_pct + agentic_pct == 100`), `assumptions[]` (lista non-vuota: scope, team, `model_id`, tariffe + `rate_basis`, stato compression layer), `contingency_pct` (≥ 0, **separata dal P50**, mai mescolata nel raw), `sensitivity_drivers[]` (lista non-vuota). Additivo allo schema EP-009 di US-037: rimuovendo `estimate:`, il documento resta un `cost_time_report` valido (backward compat). **Stima ≠ commitment**: ogni report contiene la nota «Questa è una stima statistica, non un impegno contrattuale». **Reference Class Sufficiency Policy** (ADR-025 §C-D): N→confidence (`high|medium|low|very_low`); con N=0 → `method: PERT` forzato + `contingency_pct ≥ 30` + warning testuale in evidenza «Nessun dato storico disponibile». Stima debole mai nascosta (parallelo a «manual_checks sempre presenti» di EP-007). **Telemetria accuracy retrospettiva**: pattern [[evaluator-optimizer]] applicato alla stima — la misurazione finale di EP-009 è l'evaluator; ogni stima ha un `estimate_id` univoco e, alla chiusura del progetto, è auto-generato `analytics/reports/accuracy/<estimate_id>.{json,md}` (P50/P85 stimato vs reale + delta + lessons_learned). Cross-link [[learning-accumulation]]. **Integrazione opzionale con il DAG / parallel-scheduler** (US-044): oltre alla stima aggregata, la skill US-040 e l'agente US-043 possono produrre una **distribuzione di durata per layer** (`docs/fe/be/qa/review`) filtrando `analyze_timeline` per `layer` → reference class per layer → P85 per layer. Dato un [[dependency-ordered-dag]] con nodi taggati per layer, propagando il P85 lungo il grafo si identifica il **critical path probabilistico** (il path che massimizza la durata totale al P85). Attivazione via flag `/estimate --critical-path=<DAG-source>` (es. percorso a un kanban): produce nel report la sezione opzionale `critical_path_analysis: {layers[], dominant_path[], bottleneck_layer}` derivata dai P85 per layer. Le distribuzioni storiche di EP-007/EP-008/EP-009 (a11y scan, ux-ui review, code review) entrano automaticamente nella stima per layer — nessuna istruzione esplicita. Cross-link [[dependency-ordered-dag]] + [[parallel-scheduler]] (vedi §18, dominio condiviso `analytics`). Vedi [[task-analytics-cost-estimation-capability]] §Due facce della capability + [[task-analytics-estimation-methods]] §Integrazione con il parallel-scheduler del framework + ADR-024 §E / ADR-025 §F / ADR-026 / ADR-027.
 
@@ -544,16 +545,20 @@ meta-framework. Ogni sub-folder contiene il manifest + i template + un README. L
 factory generata può ospitare uno o più adapter (es. `.claude/` e `.cursor/`
 coesistenti) — la scelta è fatta al bootstrap o aggiunta a runtime.
 
-Adapter attualmente disponibili (v2.13):
+Adapter attualmente disponibili (registry aggiornato; vedi
+`adapters/capability-matrix.yaml` + `adapters/README.md`):
 
-| Adapter | Folder runtime | Stato | Registry path |
-|---|---|---|---|
-| Claude Code | `.claude/` | reference completo (default) | `adapters/claude/` (manifest only; il `.claude/` reale del meta-framework è la fonte) |
-| Cursor | `.cursor/` | full v2.13 | `adapters/cursor/` (template + manifest) |
-| Aider | `.aider/` | full v2.13 | `adapters/aider/` (template + manifest) |
-| OpenAI Assistants | `.openai/` | partial v2.13 (manifest + setup.py stub) | `adapters/openai/` |
-| Gemini Code Assist | `.gemini/` | manifest-only v2.13 | `adapters/gemini/` |
-| ChatGPT (Custom GPT / file tools) | `.chatgpt/` | manifest-only v2.13 | `adapters/chatgpt/` |
+| Adapter | Folder runtime | Maturity | Orchestration profile | Registry path |
+|---|---|---|---|---|
+| Claude Code | `.claude/` | full (reference) | `native` | `adapters/claude/` (manifest; tree live in `.claude/`) |
+| Cursor | `.cursor/` | full | `sequential` | `adapters/cursor/` |
+| Aider | `.aider/` | **core** (LTS) | `sequential` | `adapters/aider/` |
+| OpenAI Assistants | `.openai/` | partial | `external` | `adapters/openai/` |
+| Gemini Code Assist | `.gemini/` | manifest-only | `viewer` | `adapters/gemini/` |
+| ChatGPT (Custom GPT / file tools) | `.chatgpt/` | manifest-only | `viewer` | `adapters/chatgpt/` |
+
+Validazione registry: `python3 tools/adapters/check-adapter-lag.py`. Tool deterministici
+canonici in `tools/` (non nuovi script in `<adapter_folder>/tools/`).
 
 **Più adapter possono coesistere** nella stessa factory: condividono `raw/`, `wiki/`,
 `management/`, `design_&_architecture/`, `memory/`, `code_quality/`,
@@ -569,8 +574,24 @@ adapter_name: cursor                  # slug
 adapter_folder: .cursor               # cartella in cui scaffoldare nella factory generata
 runtime: cursor                       # nome runtime descrittivo
 runtime_version_min: "0.45"           # versione minima del runtime supportata
-maturity: full | partial | manifest-only  # stato del manifest
-contract_version: 2.13                # versione PATTERN supportata
+maturity: full | core | partial | manifest-only
+# full = core + opt-in EP fino a contract_version
+# core = L1–L4 + develop/lint/query/heal (EP v2.14+ non in scaffold guarantee)
+contract_version: 2.32                # versione PATTERN supportata dallo scaffold
+role_profile: writer | viewer | hybrid
+
+# Come lo scheduler §18 e i fan-out devono comportarsi su questo runtime
+orchestration:
+  profile: native | sequential | external | viewer
+  features:
+    local_fs_read: true|false
+    local_fs_write: true|false
+    subagent_fanout: true|false|partial
+    parallel_dispatch: true|false|partial
+    hooks: true|false|partial
+    mcp: true|false
+    shell: true|false|partial
+  degrade: {}                         # optional: how to degrade when features missing
 
 # Mapping dei costrutti runtime
 mappings:
@@ -2616,6 +2637,8 @@ Attivazione esplicita via `analytics.measurement.report_compression_savings: tru
 ## §21 — Versioning
 <!-- profiles: standard, full -->
 
+- **v2.40**: Backport selettivo delta portale-servizi-factory EP-059 (2026-09-02): agente `release-manager` (§2, orchestrazione release 4 fasi + R.21 domain:release) + skill `tpm-reconcile` (riconciliazione periodica kanban, sola lettura, filtro epica) + skill `deep-functional-probe` (probe FE avanzato, complemento EP-018) + skill `release-protocol` (orchestrazione release, gate umano pre-tag invariante) + tool `statusline-ledger.py` (statusline compatta token ledger, stdin-based, stdlib) + `dispatch-policy.md §9` (Release Domain Dispatch Policy). Backward compat totale v2.39. Pattern-steal §23.10 inapplicabile (stessa factory fleet). Nessuna nuova invariante §7 globale.
+
 - **v2.18** (questa): **A11y + UX/UI Integration + Task Analytics** (tutto opt-in, EP-007..EP-010). **A11y (EP-007)**: pre-screening WCAG 2.2 AA stack-agnostico via tool deterministico `run_a11y_scan` (Playwright + axe-playwright, no MCP — riuso infra Visual Oracle) + skill `accessibility-testing-protocol` + agente opzionale `a11y-specialist` + comando `/a11y` + blocco config `a11y` (default `enabled: false`). Tre campi frontmatter TSK opzionali additivi `a11y_status` / `a11y_report` / `a11y_skip_reason` (§5). Lint **Check 4o** WARNING-only. **Regola di neutralità** (invariante operativa, non §7): mai conformità su soli `automated_findings`, sempre `manual_checks` N ≥ 1. **UX/UI (EP-008)**: review di usabilità via skill `ux-ui-review-protocol` (rubrica anti-soggettività 10 Nielsen + 6 dimensioni UI + 5 di flusso; ogni finding cita `rubric_ref`) + design via `ux-ui-design-protocol` + agenti opzionali `ux-ui-reviewer` / `ui-designer` (separazione enforced **no-auto-eval**) + comandi `/ux-ui-review` + `/ux-ui-design` + skill condivise `screenshot-capture-protocol` / `design-tokens-extraction` / `design-system-conformance-check` + blocco config `ux_ui`. Quattro campi frontmatter TSK opzionali `ux_ui_status` / `ux_ui_report` / `ui_design_spec` / `ux_ui_skip_reason` (§5). Lint **Check 4p** WARNING-only. Nuovo ordering pipeline FE **develop → visual-oracle → ux-ui-review → code-review** (§19.11, ADR-019). 7 ADR risolti (ADR-014..020). **Task Analytics (EP-009 misurazione + EP-010 stima)**: operazioni canoniche autonome opt-in (§3) via `analytics.measurement.enabled` / `analytics.estimation.enabled` (default `false`); comandi `/analytics` (misura il passato: costi/ROI, mai medie) e `/estimate` (stima il futuro: intervallo + confidenza + assunzioni + contingency, fallback PERT-only senza storico); agenti opzionali `analytics-reporter` / `estimation-analyst`; tool deterministici `.claude/tools/analytics/*` (no MCP); campi frontmatter TSK opzionali `cost_event_log` / `effort_hours` (EP-009) + `estimate_id` (EP-010). **Niente nuova invariante §7** (le 18 restano invariate; gli invarianti elencati sono invarianti operative delle capability, non di sistema). Nuovo seed `meta-prompts/v2-18/factory-bootstrap.md` (**estende v2-17** con la sola Fase 1.sexies opt-in) + variante consolidata self-contained `meta-prompts/v2-18/factory-bootstrap-full.md` (intera catena `extends` inlinata). Dispatcher `/factory-bootstrap` default `v2-18`. Nuovo meta-comando `/factory-upgrade` (skill `factory-upgrade-protocol`) per upgrade incrementale non distruttivo di factory esistenti (delta chain, target ≥ v2-13). Backward compat totale: factory con `a11y.*` / `ux_ui.*` / `analytics.*` tutti `false` (default) si comporta identica a v2.17. Vedi `design_&_architecture/proposta-a11y-uxui-integration-v218.md` + ADR-014..ADR-027.
 - **v2.17**: **Visual Oracle Integration** (opt-in, EP-005/EP-006). Nuovi 3 campi frontmatter TSK opzionali additivi `visual_status` / `interaction_test_spec` / `visual_reference` (§5; single-writer `visual_status` = skill `visual-oracle-protocol`, analogo `review_status`; default implicito assente = `pending`). Nuova variante di Develop FE **«Visual Verification»** (§3, sub-step Fase 4-bis di `dev-protocol`) che chiude il loop visivo prima del `done`. Nuova nota ordering **develop → visual-oracle → review** (§19.11) con precondition additiva in `code-review-protocol` Fase 0 quando `fe_correctness.enabled: true` AND `TSK.layer: fe`. Side-channel report riusa `code_quality/reports/` con slug `visual` (cartelle PNG non versionate, file `.json`/`.md` versionati). **Niente nuova invariante §7** (sezione §7 invariata rispetto a v2.16; tutto opt-in, backward compat totale — `fe_correctness.enabled: false` default → comportamento v2.16 identico). Vedi ADR-012 (schema dati) + ADR-013 (ordering 3 punti) + ADR-009.
 - **v2.16**: **Premortem Integration** (opt-in, Opzione B skill standalone). Nuova skill `premortem-protocol` (operazione opzionale §3, 5 fasi: Context Gathering → Frame Setting → Raw Premortem → Parallel Deep-Dives → Sintesi) + comando `/premortem` invocabile su 3 input shape (descrizione libera / artefatto kanban EP-US-TSK / pagina wiki). Output: Risk Registry strutturato con tassonomia Tigers/Paper Tigers/Elephants ([[risk-classification-tigers-paper-tigers-elephants]]). Nuovo blocco frontmatter opzionale `risk_classification:` (§5) su EP/US/TSK (6 enum tier + `premortem_ref` + `reviewed_by`). Nuovo lint **Check 4m** WARNING-only (coerenza `risk_classification` ↔ Risk Registry; 3 sotto-check, mai ERROR). Nuovo dominio scheduler **`premortem`** (§18.3, default `parallel`, composizione N×M sub-agent — cap interno Fase 4 `max_parallel: 8` hardcoded ADR-001). Pass CQRL opzionale **`premortem-on-merge`** (§19.3, 4° pass, default **off** — ADR-005). Telemetria d'uso `memory/episodic/premortem-runs.md` (single-file append-only, metadati only — ADR-006). Nuovo template `management/risk-registry.md` (append-only, schema 9 colonne — ADR-002). Nuovo seed `meta-prompts/v2-16/factory-bootstrap.md` (**estende v2-15** con la sola Fase 1.quater opt-in; la bozza del design proponeva v2-13 ma è stata corretta in Develop per non perdere il Compression Layer). Dispatcher `/factory-bootstrap` default `v2-16` (branch v2-11..v2-16). **Niente nuova invariante §7** (R.P1 output mai auto-applicato / R.P2 bar minimo fail-loud / R.P3 opt-in totale vivono nella skill, non in §7 — coerente con la filosofia opt-in deferred di v2.15). **Niente gate auto-enforcing**: `/premortem` è sempre esplicito (ADR-003, no phrase-trigger). Backward compat totale: factory che non opta-in si comporta identica a v2.15 (verificato TSK-009: `/lint` v2.15-only = 0 nuove ERROR/WARNING; Check 4m no-op senza blocco). v2.17+ valuterà promozione a operazione canonica + gate condizionali su evidenza telemetrica (gap aperto: soglia di rivalutazione non ancora definita — `premortem-v217-promotion-threshold-undefined`). Self-premortem applicato a v2.16 stessa come release gate (TSK-018, calibration valida). Vedi `design_&_architecture/proposta-premortem-integration-v216.md` + ADR-001..ADR-007 + [[premortem-skill]] + [[factory-premortem-integration]] + [[premortem-runbook]].
@@ -2909,6 +2932,152 @@ TSK-100). È la vista di default (identica a leggere `PATTERN.md` integrale).
 | `standard` | ~14 | team operativo con dev-agent + review |
 | `full` | ~23 | manutentore / uso completo, tutte le capability opt-in |
 
+### §23.8 — Sunset Policy per Layer Non Esercitati (v2.33, EP-051)
+
+> Meccanismo complementare a §23.1 (N:1): mentre la regola N:1 controlla il bloat
+> numerico delle sezioni, la sunset policy controlla il bloat qualitativo — layer
+> opt-in che esistono nel meta-framework ma non vengono mai usati su factory derivate
+> esterne. Introdotta in EP-051 (Bus Factor Mitigation) come PA-3 degli accordi
+> Tavola Rotonda v2.33.
+> [^src: management/kanban/EP-051-bus-factor-mitigation/US-186-secondo-maintainer-sunset-policy/TSK-428.md §Technical Specs]
+
+#### Soglia di attivazione
+
+Un layer opt-in non esercitato su **nessuna factory derivata esterna** entro **N=3
+release** riceve un `sunset_date`. Il conteggio N parte dalla release in cui il layer
+e' stato introdotto come opt-in stabile (non experimental).
+
+«Esercitato» significa: almeno una factory derivata pubblica (fuori dal repo
+`soli-multi-agents-factory`) ha il flag di abilitazione del layer impostato a `true`
+in `factory.config.yaml` e ha almeno un TSK `done` che usa la capability.
+
+#### Formato `sunset_date`
+
+Quando un layer raggiunge la soglia, il campo `sunset_date` viene aggiunto in due
+posti:
+
+1. **Blocco config in `factory.config.yaml`** (nel repo del meta-framework):
+
+   ```yaml
+   <layer_key>:
+     enabled: false
+     sunset_date: "YYYY-MM-DD"  # SUNSET: non esercitato su factory derivate esterne
+   ```
+
+2. **Annotazione in `PATTERN.md`** nella sezione del layer:
+
+   ```
+   # SUNSET: <data> — non esercitato su factory derivate esterne
+   ```
+
+   L'annotazione va aggiunta come prima riga del blocco `>` (blockquote) di
+   presentazione della sezione.
+
+#### Processo di deprecazione
+
+Dopo il `sunset_date`:
+
+1. **Grace period di 1 release**: il layer rimane in posizione ma riceve il tag
+   `[DEPRECATED]` nel titolo della sezione e nell'entry di `CHANGELOG.md`.
+2. **Spostamento in `experimental/`**: se entro la release successiva nessuna factory
+   derivata ha attivato il layer, la sezione viene spostata in `experimental/`
+   (sotto-directory o sezione `## Experimental` in coda a `PATTERN.md`) con
+   migrazione documentata nel CHANGELOG.
+3. **Rimozione**: dopo un'ulteriore release in `experimental/` senza adozione, la
+   sezione viene rimossa. La rimozione richiede un TSK esplicito con `consumer: human`
+   (gate umano obbligatorio) e documentazione della migrazione per eventuale recupero.
+
+La rimozione non e' retroattiva: factory derivate che avevano attivato il layer
+mantengono i propri file e la propria config; la rimozione riguarda solo il
+meta-framework.
+
+#### Esenzione automatica
+
+Un layer e' **esentato** dalla sunset policy se:
+
+- ha una dipendenza esplicita attiva su ≥1 factory derivata **pubblica** (repo
+  pubblico o documentato nel registry adapters), **oppure**
+- e' referenziato come `depends_on` da un altro layer non in sunset, **oppure**
+- e' dichiarato `required: true` in `factory.config.yaml` del meta-framework.
+
+L'esenzione e' auto-applicata: non richiede TSK, ma il manutentore puo' annotarla
+con un commento `# EXEMPT: <motivo>` nel blocco config per chiarezza.
+
+#### Cross-link
+
+- §23.1 (N:1): la sunset policy si attiva *prima* che N:1 forzi una rimozione —
+  e' il segnale precoce; N:1 e' il trigger tardivo.
+- §23.2 (Sezione Deprecate): il processo di deprecazione di §23.8 produce sezioni
+  deprecate gestite secondo §23.2.
+- §22 (Release Governance): il `sunset_date` e' calcolato in release (tag semver),
+  non in date di calendario.
+
+### §23.9 — ai_attribution_policy (opt-in, v2.36, EP-053)
+
+Pattern per factory con un `code_path` appartenente a un cliente o organizzazione esterna
+che non vuole esporre l'uso di strumenti AI nei commit del repository.
+
+**Quando usarlo**: quando il cliente richiede esplicitamente che i commit non contengano
+attributi AI (`Co-Authored-By: Claude`, footer, commenti che citano AI); oppure quando
+esiste una policy aziendale che vieta l'esposizione degli strumenti AI utilizzati.
+
+**Componenti**:
+- `tools/vcs/sm-commit.sh` — script bash che esegue `git commit` senza aggiungere
+  footer AI. Accetta messaggio commit come argomento. Uso: `./tools/vcs/sm-commit.sh "msg"`.
+- `factory.config.yaml` campo `ai_attribution_policy.suppress_ai_traces: true` (opt-in,
+  default `false`). Quando `true`, i dev-agent devono usare `sm-commit.sh` per commit
+  nel/i `code_path` marcati.
+- `CLAUDE.md §ai_policy` — nota che ricorda agli agenti di usare `sm-commit.sh` quando
+  il flag è attivo.
+
+**Regole**:
+- Il pattern è **opt-in**: factory che non lo attivano sono identiche a prima.
+- Applicabile solo ai `code_path` del cliente; non ai commit del repo factory stesso.
+- Non modifica il comportamento di nessun'altra sezione del PATTERN.
+- I commit del framework (factory config, wiki, kanban) possono mantenere l'attributo AI.
+
+[^src: portale-servizi-factory CLAUDE.md §ai_policy + scripts/sm-commit.sh — EP-053 backport 2026-07-30]
+
+---
+
+### §23.10 — Third-Party License & Pattern-Stealing Policy (v2.37, TR-llmwiki-20260824)
+
+Policy che governa l'importazione di idee, architetture e pattern da progetti di terze
+parti nel meta-framework e nelle factory derivate. Nasce dalla deliberazione Tavola Rotonda
+`TR-llmwiki-20260824` (analisi di `llm_wiki`, GPL v3) ma è di applicazione **generale** a
+qualunque sorgente esterna analizzata sotto `repo_codes/`.
+
+**Principio (non overridabile)**: distinzione netta tra *pattern-stealing concettuale* e
+*riuso di codice sorgente*.
+
+| Attività | Con sorgente permissiva (MIT/BSD/Apache-2.0) | Con sorgente copyleft (GPL/AGPL/LGPL) |
+|---|---|---|
+| Riuso letterale di codice sorgente (copia/adattamento snippet) | Ammesso con rispetto dell'attribution della licenza | **Vietato** — contaminerebbe la factory con obblighi copyleft |
+| Porting di pattern concettuali (architettura, procedura, formato dati) reimplementati da zero | Ammesso | **Ammesso** — le idee non sono coperte da copyright |
+| Dipendenza runtime dal binario/servizio di terze parti | Valutare caso per caso (vedi §7 zero-SaaS) | Ammesso solo come integrazione black-box opt-in, mai capability core |
+
+**Regole**:
+- Prima di aprire qualsiasi EP che importa pattern da una sorgente esterna, **verificare la
+  licenza** della sorgente e registrarla nell'EP (campo `source` + nota licenza).
+- Per sorgenti **copyleft**: zero righe di codice sorgente entrano nella factory. Solo
+  pattern concettuali reimplementati indipendentemente, con documentazione esplicita
+  dell'origine (`source:` nell'EP + citazione nel registro decisioni / ADR).
+- Ogni pattern importato deve essere **riconoscibile come reimplementazione originale**, non
+  come derivazione strutturale 1:1 del codice sorgente (la somiglianza strutturale alta è la
+  difesa debole nei contenziosi copyleft).
+- Le dipendenze runtime da desktop app non-headless (es. Tauri) o servizi SaaS esterni non
+  sono capability core del framework: al massimo integration-test opt-in senza garanzia di
+  manutenzione (coerente con §7 zero-SaaS-by-default).
+- Il submodule della sorgente vive sotto `repo_codes/<nome>` (read-only, per analisi); non è
+  un `code_path` della factory e non viene mai indicizzato dai layer L1/L2/L3 (§code_intelligence).
+
+**Caso di riferimento** — `llm_wiki` (GPL v3): esclusi come capability core l'MCP adapter
+(Tauri non-headless) e la Deep Research pipeline (dipendenza SaaS web search); ammesso il
+porting concettuale di `purpose.md`, del 2-step CoT ingest e del sweep-reviews semantico
+(EP-055 / EP-056), reimplementati da zero senza toccare il codice sorgente originale.
+
+[^src: wiki/decisions/tavola-rotonda-TR-llmwiki-20260824-2026-08-24.md — Accordo Round 1 GPL v3 policy]
+
 ---
 
 ## §24 — Design Intelligence Layer (v2.21, EP-019, opt-in)
@@ -3194,13 +3363,14 @@ Script Python (`~90 righe`, solo stdlib) invocato dall'hook Stop di Claude Code 
 
 ```
 matcher: /(dev|lint|run|review)
-command: python3 "$CLAUDE_PROJECT_DIR/.claude/tools/suggest-next.py" --command="$CLAUDE_COMMAND"
+command: python3 "$CLAUDE_PROJECT_DIR/tools/runtime/suggest-next.py" --command="$CLAUDE_COMMAND"
 timeout: 5
 non-bloccante: 2>/dev/null || true
 ```
 
-Flag `--dry-run` per debug. Adapter-specific: l'hook Stop è specifico di Claude Code;
-documentare adattamento per Cursor/Aider in testa allo script.
+Path canonico: `tools/runtime/suggest-next.py`. Shim legacy: `.claude/tools/suggest-next.py`.
+Flag `--dry-run` per debug. Il *binding* hook è adapter-specific (Claude Code Stop);
+lo script è provider-agnostic (risolve la factory via `factory.config.yaml` / `tools/`).
 
 ### §26.6 — Invarianti (nessuna nuova rispetto a §7)
 
@@ -3216,8 +3386,9 @@ documentare adattamento per Cursor/Aider in testa allo script.
 |---|---|---|
 | `orchestrator.md` | modifica | Aggiunta Fase 6 in fondo |
 | `dev-handoff.md` | modifica | Aggiunta sezione post-exec in fondo |
-| `.claude/tools/suggest-next.py` | nuovo | Script Python hook-based (Proposta C) |
-| `.claude/settings.json` | modifica | Hook Stop con matcher `/(dev|lint|run|review)` |
+| `tools/runtime/suggest-next.py` | nuovo (canonico) | Script Python hook-based (Proposta C) |
+| `.claude/tools/suggest-next.py` | shim | Thin wrapper → `tools/runtime/suggest-next.py` |
+| `.claude/settings.json` | modifica | Hook Stop → path `tools/…` |
 
 Nessun nuovo agente. Nessun nuovo campo `factory.config.yaml` per A e B (sempre attivi una
 volta scaffoldati). Proposta C può essere gated da `runtime_suggestions.hook.enabled: false`
@@ -4062,3 +4233,581 @@ EP-042 si integra con il framework esistente senza modificarlo:
 Fonte: EP-042 | [[hybrid-wiki-search-capability]] | `tools/wiki-search/` | `wiki/runbooks/wiki-search-installation.md`
 
 Fonte: factory-optimization-2026-07-07 | `CLAUDE.md §Meta-prompt versioning`
+
+---
+
+## §32 — Content Share Consumer Layer (EP-048, v2.33, opt-in)
+
+### §32.1 — Problema
+
+Le factory producono artefatti HTML (prototipi EP-035, report analytics EP-009) che devono
+raggiungere un viewer pubblico condiviso (soli-frames, https://soli-frames.vercel.app/viewer/).
+Il canale diretto (commit nel repo viewer) e' impraticabile: richiede accesso cross-repo,
+introduce accoppiamento strutturale e bypassa il gate di review del viewer.
+
+Il pattern Content Share risolve questo disaccoppiando produzione e pubblicazione:
+la factory invia un `repository_dispatch` a soli-frames; soli-frames crea una PR in
+autonomia; la PR viene mergiata (draft → review → published). La factory non ha mai
+write access al viewer: il dispatch e' fire-and-forget con gate umano obbligatorio (R.CS3).
+
+### §32.2 — Architettura dispatch
+
+```
+factory (producer)                soli-frames (hub)
+─────────────────                 ─────────────────
+/share <html>                     POST /dispatches
+  → content-share-protocol  ────▶   event_type: content-ingest
+    Fase 0 Pre-flight              client_payload: { dispatch_secret, slug,
+    Fase 1 Build Payload             title, html_b64, publish, source_repo }
+    Fase 2 Validate                       │
+    Fase 3 Gate umano ◀── STOP dry-run    ▼
+    Fase 4 Dispatch ──────────▶  GHA workflow content-factory.yml
+                                   resolve-dispatch-payload.py
+                                   ingest-content-run.sh → node cli.js
+                                   create-pull-request → merge → Vercel
+```
+
+Il payload DEVE essere annidato: `{"event_type": "...", "client_payload": {...}}`.
+Un payload flat causa HTTP 422. La skill usa `gh api ... --input -` via heredoc.
+
+Due segreti distinti (non intercambiabili):
+- `CONTENT_DISPATCH_SECRET` — server-side su soli-frames, confrontato contro `dispatch_secret` nel payload
+- `SOLI_FRAMES_DISPATCH_SECRET` — client-side in factory (env var), valore inviato come `dispatch_secret`
+
+Due token distinti:
+- `SOLI_FRAMES_PAT` — Bearer token per il POST GitHub API (fine-grained, Contents:write su soli-frames ONLY)
+- `SOLI_FRAMES_DISPATCH_SECRET` — autenticazione payload (non usato come HTTP header)
+
+### §32.3 — Slug convention (R.CS1)
+
+Lo slug completo segue il pattern: `{source_repo_slug}-{content_slug}`.
+
+- **Regex**: `^[a-z][a-z0-9-]{1,78}[a-z0-9]$` (2–80 caratteri, solo lowercase + cifre + trattino)
+- **Auto-composizione**: se `--slug` omesso, `content_slug` e' il basename del file HTML in kebab-case
+- **Override esplicito**: `--slug=my-report` → slug finale `soli-factory-my-report`
+- **Vincolo unicita'**: soli-frames usa lo slug come filename (`content/<slug>.html`); un secondo dispatch
+  con lo stesso slug aggiorna il file esistente (upsert)
+- **source_repo_slug** e' dichiarato in `factory.config.yaml.content_share.source_repo_slug` —
+  mai auto-derivato a runtime (R.CS1 side-effect: slug deterministici cross-sessione)
+
+### §32.4 — Invarianti R.CS1..R.CS4
+
+| ID | Invariante | Violazione → |
+|---|---|---|
+| R.CS1 | Slug conforme `^[a-z][a-z0-9-]{1,78}[a-z0-9]$`, prefissato con `source_repo_slug` | STOP in Fase 1 |
+| R.CS2 | `content_share.enabled: false` di default — backward-compat totale v2.32 | STOP silenzioso con messaggio esplicito |
+| R.CS3 | Gate umano obbligatorio prima di ogni dispatch (azione outward non reversibile) | `--dry-run` bypassa Fase 4, non Fase 3 |
+| R.CS4 | Egress classification check: `analytics_report` con dati sensibili → EGRESS_BLOCK | STOP in Fase 0 |
+
+Vincoli aggiuntivi (non invarianti §7 ma contratti locali EP-048):
+- Dimensione HTML hard limit: 100 KB decoded (EGRESS_BLOCK); warning a 80 KB (EGRESS_WARN)
+- `publish_default: draft` — mai publish automatico (viewer pubblico, no unpublish)
+- Nessun agente lancia `/share` in autonomia (deliberazione TR A11)
+
+### §32.5 — Configurazione
+
+```yaml
+content_share:
+  enabled: false                              # R.CS2 opt-in — backward-compat totale v2.32
+  target_repo: "soli92/soli-frames"          # hub destinazione
+  source_repo_slug: ""                        # ESPLICITO obbligatorio — es. "soli-factory"
+  source_repo: ""                             # formato org/repo — es. "soli92/soli-multi-agents-factory"
+  pat_env: SOLI_FRAMES_PAT                   # PAT fine-grained (Contents:write su soli-frames SOLO)
+  secret_env: SOLI_FRAMES_DISPATCH_SECRET    # valore inviato come dispatch_secret nel payload
+  publish_default: draft                      # mai publish automatico
+  size_limit_kb: 100                         # hard limit decoded HTML (EGRESS_BLOCK)
+  size_warn_kb: 80                           # soglia warning (EGRESS_WARN)
+  artifact_categories:
+    prototype: true                           # artefatti EP-035
+    analytics_report: true                    # report EP-009 (soggetti a R.CS4)
+    custom: true
+```
+
+Secret locali in `.claude/settings.local.json` (gitignored):
+```json
+{ "env": { "SOLI_FRAMES_PAT": "<pat>", "SOLI_FRAMES_DISPATCH_SECRET": "<secret>" } }
+```
+
+### §32.6 — Comandi
+
+```
+/share <html-path> [--slug=<slug>] [--title=<titolo>] [--dry-run]
+```
+
+| Flag | Default | Descrizione |
+|---|---|---|
+| `<html-path>` | obbligatorio | Path al file HTML da pubblicare |
+| `--slug` | `{source_repo_slug}-{basename}` | Override content-slug (senza prefisso) |
+| `--title` | estratto da `<title>` HTML | Titolo leggibile; fallback a slug |
+| `--dry-run` | off | Fasi 0-3 incluso gate umano; bypassa Fase 4 |
+
+Il comando `/share` non ha side-effect automatici: ogni invocazione richiede gate umano (R.CS3).
+Per prototipi EP-035: usare il path di output di `prototype-generator`. Per report EP-009:
+verificare R.CS4 egress classification con `--dry-run` prima del dispatch reale.
+
+### §32.7 — Autenticazione
+
+Il PAT `SOLI_FRAMES_PAT` DEVE essere fine-grained (non PAT classic):
+- **Scope**: `Contents:write` su `soli92/soli-frames` ONLY (non org-wide)
+- **Rationale**: blast radius minimo su revoca; PAT classic con scope `repo` darebbe
+  write access a tutti i repo privati
+- **Rotation**: ≤90 giorni (raccomandata); la revoca non impatta altri repo
+- **`GITHUB_TOKEN` nativo**: NON usabile — e' disponibile solo dentro GHA, non dall'esterno
+
+Setup completo: `wiki/runbooks/content-share-setup.md`
+
+### §32.8 — Integrazione con capability esistenti
+
+EP-048 si integra con il framework esistente senza modificarlo:
+
+- **EP-035 Prototype Generation**: l'output di `prototype-generator` (HTML file) e' direttamente
+  pubblicabile via `/share`. Workflow tipico: `/prototype` → `/share <output.html>`.
+- **EP-009 Analytics**: i report HTML sono pubblicabili ma soggetti a R.CS4 egress check.
+  Artefatti con dati per-attore o rate card → EGRESS_BLOCK. Usare `--dry-run` per verificare.
+- **Token Ledger (EP-022)**: il dispatch via `gh api` non genera chiamate LLM; il costo e'
+  trascurabile. La Fase 3 (gate umano) e' l'unica interazione che produce token.
+- **Dispatch policy §8**: `content_share` annunciato come capability opt-in nella tabella slug.
+- **Backward compat totale**: nessuna factory v2.32 e' impattata. Il blocco `content_share:`
+  con `enabled: false` e' l'unico artefatto aggiunto a `factory.config.yaml` (R.CS2).
+  Tutti gli altri file sono invariati.
+- **soli-frames hub**: il viewer accetta HTML da qualsiasi factory autorizzata via
+  `CONTENT_DISPATCH_SECRET`. Slug guard US-021 + sourceRepo field US-022 gia' in produzione.
+  `<a href="https://...">` navigazionali permessi; `src/poster/action` assoluti bloccati.
+
+## §33 — Code Intelligence Layer (EP-054, v2.37, opt-in)
+
+Stack a tre layer local-first per ottimizzare la navigazione del codice da parte
+degli agenti. Zero dipendenze esterne: tutto gira offline e in CI container.
+`code_intelligence.enabled: false` di default (backward compat totale v2.36).
+
+### §33.1 — Architettura
+
+```
+Query agente
+    │
+    ├─▶ [L1] ctags Symbol Index      ← "dove è definita X?" → file:line (ms, O(1))
+    ├─▶ [L2] Semantic Code Search     ← "dove viene gestita Y?" → chunk ranked (s)
+    └─▶ [L3] Impact Graph            ← "cosa si rompe se cambio Z?" → blast radius
+```
+
+I tre layer sono ortogonali: attivabili indipendentemente, non si bloccano a vicenda.
+Un layer non disponibile (prerequisito mancante, flag disabilitato) → SKIP + warning, mai STOP.
+
+### §33.2 — L1: Symbol Resolver (universal-ctags)
+
+**Scopo**: lookup esatto O(1) su simboli senza consumare token LLM.
+
+**Prerequisito**: `universal-ctags` installato (`brew install universal-ctags` su macOS,
+`apt-get install universal-ctags` su Linux). NON compatibile con Exuberant Ctags (built-in macOS).
+
+**Funzionamento**:
+1. `tools/code-intelligence/ctags-index.sh <repo_path> <slug>` genera l'indice
+2. Side-channel: `.ctags-state/<slug>/tags` + `meta.json` (gitignored)
+3. Query: `grep "^<symbol>\t" .ctags-state/<slug>/tags`
+4. Output: `{file, line, type, signature}` — milliseconds anche su 200k LOC
+
+**Aggiornamento**: automatico post `/repo-sync` se `l1_ctags.enabled: true`.
+Incrementale: `--update` rimuove entry obsolete e appende nuove.
+
+**Skill**: `.claude/skills/ctags-index-protocol.md`
+
+### §33.3 — L2: Semantic Code Search (tree-sitter + nomic-embed-code + LanceDB)
+
+**Scopo**: retrieval semantico su query in linguaggio naturale ("trova il codice che
+gestisce l'autenticazione JWT") con precisione symbol-level invece di file-level.
+
+**Prerequisiti**:
+```bash
+pip install tree-sitter>=0.21 sentence-transformers>=2.7 lancedb>=0.6 pyarrow
+pip install tree-sitter-python tree-sitter-typescript tree-sitter-javascript
+pip install tree-sitter-java tree-sitter-go tree-sitter-rust
+```
+
+**Pipeline**:
+1. `chunk-code.py` — tree-sitter estrae chunk symbol-level (function/class/interface)
+2. `index-code.py` — embedding con `nomic-embed-code` (Apache 2.0, 137M params, 768-dim) + upsert LanceDB
+3. Tabella LanceDB: `code_chunks` (distinta da `wiki_chunks` EP-042)
+4. Query: `/code-search <query>` → top-K chunk ranked per similarity score
+
+**Chunking**: nodi tree-sitter target per linguaggio (vedere `code-chunk-protocol.md`).
+Chunk max `chunk_max_lines` (default 150) — split con overlap 10 righe se superato.
+Stato incrementale: hash SHA256 per file, skip se invariato.
+
+**Embedding model default**: `nomic-ai/nomic-embed-text-v1` (nomic-embed-code variant).
+Override: `code_intelligence.l2_semantic.embedding_model` in factory.config.yaml.
+Caching locale HuggingFace (`~/.cache/huggingface/`), download solo al primo uso (~137MB).
+
+**Indice**: `.code-search/index.lance` (gitignored). Separato dall'indice wiki (EP-042).
+I vettori dei due indici NON sono cross-compatibili (modelli distinti).
+
+**Skill**: `.claude/skills/code-chunk-protocol.md`
+**Comando**: `/code-search <query> [--top=N] [--lang=<lang>] [--type=<type>]`
+**Reindex**: `/code-search reindex [--full] [--slug=<name>]`
+
+### §33.4 — L3: Impact Graph (graphify affected in dev-protocol)
+
+**Scopo**: pre-analysis automatica del blast radius prima di scrivere codice,
+integrata come Fase 0.bis nel `dev-protocol`.
+
+**Prerequisiti**: graphify installato + graph costruito per il code_path target (EP-052).
+
+**Funzionamento** (R.CI4 — analysis-only):
+1. Agente dev estrae simboli principali dal TSK
+2. Per ogni simbolo: `graphify affected "<symbol>" --format=json --depth=2`
+3. Output in memoria: `{symbol, affected_files, affected_symbols, depth, blast_radius}`
+4. Se blast_radius > 10 file → `[L3-WARN]` + richiesta conferma se scope fuori TSK
+
+**Attivazione**: `code_intelligence.l3_impact.enabled: true` + `auto_run_on_dev: true`
+per trigger automatico in Fase 0.bis. Default entrambi `false`.
+
+**Integrazione**: vedi `dev-protocol.md` Fase 0.bis.
+
+### §33.5 — Invarianti locali EP-054
+
+Queste invarianti sono contratti locali dell'EP, non invarianti §7 globali.
+
+| ID | Invariante | Violazione |
+|---|---|---|
+| R.CI1 | `code_intelligence.enabled: false` di default — backward compat totale v2.36 | STOP silenzioso |
+| R.CI2 | Ogni layer: prerequisito mancante → SKIP + warning, mai STOP | exit 0 con `[L1/L2/L3-SKIP]` |
+| R.CI3 | L1 e L2 sono read-only verso il repo sorgente (scrivono solo side-channel) | STOP se violato |
+| R.CI4 | L3 Fase 0.bis è analysis-only — nessuna modifica file in questo step | STOP se violato |
+| R.CI5 | Fallback garantito: indice assente/corrotto → lista vuota + `fallback:true`, mai crash | exit 0 |
+
+### §33.6 — Configurazione
+
+```yaml
+code_intelligence:
+  enabled: false                          # master switch (R.CI1)
+  l1_ctags:
+    enabled: false                        # R.CI2 per-layer
+    languages: [python, typescript, javascript, java, go, rust, c, cpp]
+    side_channel: .ctags-state           # gitignored
+    extra_flags: []
+  l2_semantic:
+    enabled: false                        # requires: tree-sitter + sentence-transformers + lancedb
+    embedding_model: nomic-embed-code    # local HF model, Apache 2.0, 137M params
+    chunk_max_lines: 150
+    lancedb_path: .code-search/index.lance  # gitignored
+    exclude_patterns: ["**/node_modules/**", "**/__pycache__/**", "**/vendor/**"]
+  l3_impact:
+    enabled: false                        # requires: graphify + graph built (EP-052)
+    auto_run_on_dev: false               # se true: Fase 0.bis si attiva automaticamente
+    min_symbol_confidence: 0.7
+```
+
+### §33.7 — Comandi
+
+```
+/code-search <query>               ricerca semantica L2 sul code index
+/code-search reindex [--full]      rebuild indice L2 (chunk + embed)
+/code-search status                stato indice (chunk count, timestamp, dimensione)
+```
+
+Per L1: `bash tools/code-intelligence/ctags-index.sh <path> <slug>` + grep diretto.
+Per L3: automatico in Fase 0.bis dev-protocol (se `auto_run_on_dev: true`) o manuale
+con `graphify affected "<symbol>"`.
+
+### §33.8 — Integrazione con capability esistenti
+
+- **EP-042 Hybrid Wiki Search**: L2 estende la `wiki-search-protocol` con source `code`.
+  Tabelle LanceDB separate (wiki_chunks vs code_chunks). `/code-search --all` mergia con RRF.
+- **EP-052 Graphify**: L3 usa il graph esistente senza ricostruirlo. Se graph non presente
+  per un code_path → `[L3-SKIP]`; agente può lanciare `/graphify-sync <target>` per costruirlo.
+- **EP-053 dev-protocol checkpoint**: Fase 0.bis L3 eredita il principio analysis-only
+  di TSK-451 (dev-protocol checkpoint). I due step coesistono in Fase 0.bis.
+- **repo-extraction-protocol**: post `/repo-sync`, se L1 enabled → `ctags-index.sh` aggiornato
+  automaticamente; se L2 enabled → `chunk-code.py` + `index-code.py` run incrementale.
+- **Backward compat totale v2.36**: blocco `code_intelligence:` con tutti default `false`
+  è l'unico delta a `factory.config.yaml`. Tutti gli altri file sono additive-only.
+- **Side-channel gitignored**: `.ctags-state/` e `.code-search/` aggiunti a `.gitignore`
+  (non committati, rigenerabili in qualsiasi momento — analogo a `.graphify-state/`).
+
+Fonte: EP-054 | [[code-intelligence-stack]] | `wiki/runbooks/code-intelligence.md`
+
+Fonte: EP-048 | [[content-share-hub-pattern]] | `.claude/skills/content-share-protocol.md` | `wiki/runbooks/content-share-setup.md`
+
+---
+
+## §34 — Semantic Purpose Layer — `wiki/purpose.md` (EP-055, v2.37, opt-in)
+
+Pattern-stealing concettuale da `llm_wiki` (GPL v3, reimplementato da zero — vedi §23.10).
+`factory.config.yaml` copre la configurazione **tecnica** della factory; `wiki/purpose.md`
+copre le **direttive semantiche di dominio** che orientano ingest e lint. Due file
+complementari, mai sovrapposti.
+
+### §34.1 — Scopo
+
+`wiki/purpose.md` è un file **maintainer-authored** (scritto a mano, non generato) che
+esprime i principi guida semantici del progetto: di cosa parla la wiki, quali tipi di entità
+sono prioritari, con che tono, e cosa è fuori scope. Colma il gap per cui `wiki-keeper` non
+sa, ad esempio, che in una factory i "pattern" contano più delle "entità organizzative", o
+che il tono deve essere tecnico-prescrittivo e non narrativo.
+
+### §34.2 — Formato (frontmatter YAML + corpo markdown)
+
+Deciso per consenso in TR-llmwiki-20260824 (D1): frontmatter YAML strutturato (parsabile
+deterministicamente da `wiki-lint`) + corpo markdown libero (espressività per gli agenti).
+JSON-LD escluso (over-engineered); markdown puro escluso (non parsabile).
+
+```yaml
+---
+type: purpose
+domain: <stringa — descrizione del dominio del progetto>
+priority_entity_types: [<lista — tipi di entità prioritari nell'ingest>]
+tone: technical-prescriptive         # | narrative | mixed
+exclusions: [<lista — argomenti/tipi fuori scope, può essere vuota>]
+---
+
+# Purpose
+
+<corpo markdown libero: descrizione estesa, esempi, note per gli agenti>
+```
+
+Campi obbligatori: `domain`, `priority_entity_types`, `tone`, `exclusions`.
+`tone` ∈ `{technical-prescriptive, narrative, mixed}`.
+
+### §34.3 — Comportamento
+
+- **`wiki-keeper`** (US-200): legge `wiki/purpose.md` se presente, all'inizio dell'ingest,
+  come **contesto** (non gate). Read-only: mai lo modifica (unico autore = maintainer).
+  Assente → ingest standard, comportamento invariato.
+- **`wiki-lint`** (US-201): assente → **WARNING** (non ERROR: la wiki resta valida);
+  presente con frontmatter incompleto o `tone` fuori enum → WARNING con dettaglio.
+  Non `heal-eligible` (giudizio semantico, non fix meccanico).
+
+### §34.4 — Invarianti
+
+- **Opt-in / additivo**: factory senza `wiki/purpose.md` sono identiche a prima. Nessun
+  config flag: il file è letto se presente, sempre.
+- **Maintainer-sovrano**: `purpose.md` è contesto d'ingest, non un vincolo hard. Il
+  maintainer resta l'unico autore; nessun agente lo genera o modifica.
+- **Non duplica `factory.config.yaml`**: tecnico (config) vs semantico-di-dominio (purpose).
+
+### §34.5 — File chiave
+
+- `.claude/skills/scrivi-purpose.md` — template + guida alla scrittura
+- `wiki/purpose.md` — reference implementation (questa factory)
+- `.claude/skills/lint-checks.md` — Check 4an (presenza + frontmatter + enum tone)
+
+Fonte: EP-055 | wiki/decisions/tavola-rotonda-TR-llmwiki-20260824-2026-08-24.md | §23.10
+
+---
+
+## §35 — Wiki Keeper 2.0 — CoT Handoff & Semantic Sweep (EP-056, v2.37, opt-in)
+
+Due ottimizzazioni della pipeline di ingest, pattern-stealing concettuale da `llm_wiki`
+(GPL v3, reimplementato da zero — §23.10). La deliberazione TR-llmwiki-20260824 ha
+riconosciuto che l'architettura `wiki-keeper` + `wiki-keeper-worker` implementa **già** il
+2-step CoT: qui si esplicita il CoT intermedio (§35.2) e si aggiunge un pass di qualità
+semantica assente nel framework (§35.3). Foundation **read-only** su EP-042/EP-054 (stability
+window): nessuna modifica ai layer esistenti.
+
+### §35.1 — Scopo
+
+- **CoT handoff** (US-202): un piano di pagine esplicito tra merge (Fase 1.bis) e generazione
+  (Fase 3) → generazione su input strutturato, meno allucinazione, wikilink più coerenti, gap
+  come artefatto esplicito.
+- **sweep-reviews** (US-203): ciclo di qualità **semantico** su `wiki/` che il lint meccanico e
+  `heal-protocol` non coprono (claim non supportati, wikilink dangling, deriva terminologica).
+
+### §35.2 — CoT handoff (Fase 1.ter)
+
+`wiki-keeper-worker` emette `plan_reasoning` per pagina; il `wiki-keeper` sintetizza in
+**Fase 1.ter "Piano di pagine (CoT esplicito)"** (nuova, tra 1.bis e Fase 2): ordine di
+scrittura topologico sui wikilink, grafo wikilink con dangling → candidati gap, coerenza
+terminologica contro `wiki/purpose.md` (§34), claim → citazione. Ramo seriale (N<3): piano
+inline equivalente. Nessun file persistito obbligatorio.
+
+### §35.3 — sweep-reviews (loop semantico bounded gated)
+
+Controparte **semantica** di Heal (§3), stessa struttura loop-bounded + gate bulk, natura
+opposta:
+
+| | Dominio | Natura | Inferenza | Applicazione | Gate | Attivazione |
+|---|---|---|---|---|---|---|
+| **Heal** (§3) | `wiki/` | meccanico (whitelist deterministica) | vietata | in-place puro | bulk | always-on |
+| **CQRL** (§19) | codice | idiomaticità/design/robustezza | — | task_package | severity-tiered | `code_quality.enabled` |
+| **sweep-reviews** (§35) | `wiki/` | semantico (claim/link/terminologia) | ammessa, gated | `## Aggiornamenti` (§7 r.7) | bulk stretto + confidence | `wiki_sweep.enabled` |
+
+Categorie: `unsupported-claim` (claim >20 parole senza `[^src:]` → fonte o gap),
+`dangling-concept` (`[[X]]` verso pagina inesistente non in gaps → stub o gap),
+`terminology-drift` (termini incoerenti giudicati contro `purpose.md`; skip se assente).
+Loop bounded (`max_iterations`), scarto sotto `confidence_min`, gate umano bulk PRIMA di
+applicare, terminazione `closed|stuck|regression|max-iterations|user-rejected|no-items|empty-diff`.
+
+### §35.4 — Invarianti
+
+- **Opt-in totale** (R.P3): `wiki_sweep.enabled: false` di default → factory identica a v2.37
+  pre-EP-056. CoT handoff è additivo e backward-compat (Fase 1.ter no-op sul comportamento se
+  non produce cambi).
+- **Single-committer preservato** (§7 r.12): sweep-reviews è capability del `wiki-keeper`, non
+  un nuovo agente (Accordo Round 2).
+- **No auto-apply**: ogni risoluzione semantica passa dal gate umano bulk.
+- **§7 r.7**: risoluzioni semantiche via `## Aggiornamenti (vYYYY-MM-DD)`, mai in-place (a
+  differenza di Heal, meccanico).
+- **§10 non-override**: `## Contradictions` mai risolte silenziosamente; `## Storie collegate`
+  (PM) mai toccate.
+- **Stability window**: EP-042/EP-054 usati read-only; retrieval 4-fase e KG 4-segnali restano
+  backlog (EP-042.1 / spike, D2/D3).
+
+### §35.5 — Config + file chiave
+
+```yaml
+wiki_sweep:
+  enabled: false                 # opt-in (R.P3)
+  max_iterations: 3
+  confidence_min: 0.7
+  categories: [unsupported-claim, dangling-concept, terminology-drift]
+  use_purpose_md: true           # terminology-drift usa wiki/purpose.md (§34)
+```
+
+- `.claude/skills/sweep-reviews-protocol.md` — detection + resolution loop
+- `.claude/skills/ingest-protocol.md` — Fase 1.ter (CoT)
+- `.claude/skills/wiki-keeper-worker-protocol.md` — `plan_reasoning`
+- `.claude/commands/sweep-reviews.md` — comando gated
+- `.claude/skills/wiki-log-entry.md` — template `sweep`
+
+Cross-ref: §34 (purpose.md), §23.10 (licenza pattern-stealing), §3 (Heal), §19 (CQRL), §16 (ingest).
+
+Fonte: EP-056 | wiki/decisions/tavola-rotonda-TR-llmwiki-20260824-2026-08-24.md (Accordi Round 2/4) | §34
+
+## §36 — Refactor Skill Layer / Fleet Health (EP-060, v2.41, opt-in)
+
+Introdotto in v2.41. Capability opt-in che rifattorizza le unità di contesto
+agentiche (SKILL.md, file di agenti, indici di flotta) in *divulgazione
+progressiva*: spina dorsale nel corpo (contesto garantito) + foglie in
+`references/` (contesto opzionale con trigger vincolanti).
+
+### Concetti fondanti
+
+Tre **specie** della stessa struttura:
+
+- **Skill** (`SKILL.md`) — trigger = `description`; corpo = istruzioni operative
+- **Agente / sotto-agente** — trigger = `description`; corpo = prompt di sistema
+- **Indice di flotta** (`AGENTS.md` o equivalente) — non triggerato; corpo = mappa
+  team/membership/handoff
+
+Le 3 specie condividono la disciplina di taglio (vedi
+`.claude/skills/references/refactor/criteri-di-taglio.md`).
+
+### Soglie
+
+| Righe corpo | Verdetto |
+|---|---|
+| `>500` | **REFACTOR raccomandato** |
+| `300–500` | **VALUTARE** |
+| `<300` | ok — non intervenire |
+
+Post-refactor: corpo ≤ 250 righe; foglie 50–250 righe.
+
+### 9 Vincoli non negoziabili (V-1..V-9)
+
+V-1 Spina dorsale inamovibile · V-2 Trigger vincolanti al punto d'uso ·
+V-3 Triggering e dispatch invariati · V-4 Una sola radice per unità ·
+V-5 Equivalenza prima della sostituzione · V-6 Snapshot prima di toccare ·
+V-7 Nessuna duplicazione · V-8 Integrità del grafo · **V-9 Sicurezza di dispatch**.
+
+V-9 è specifico di Claude Code: se un agente è dispatchato per iniezione del
+corpo, le foglie esterne sono pericolose. Vedi
+`.claude/skills/references/refactor/topologia-e-dispatch.md`. Questa factory
+usa **Pattern A** (`subagent_type`), quindi V-9 near-zero — vettore residuo:
+compression layer opt-in.
+
+### 11 Gate strutturali (G1..G11)
+
+G1 unica radice · G2 frontmatter valido · G3 frontmatter invariato ·
+G4 path esistenti · G5 no foglie orfane · G6 script eseguibili · G7 righe entro
+soglia · G8 ancore valide · G9 riferimenti risolti · G10 no orfani/irraggiungibili ·
+G11 dispatch-safe (V-9).
+
+G1–G8 in `tools/refactor/verifica_flotta.py`.
+G9–G11 in `tools/refactor/mappa_riferimenti.py --gate`.
+
+**Owner G1–G11**: agente `fleet-doctor` (`.claude/agents/fleet-doctor.md`).
+
+### Boundary con altre capability
+
+- **Ponytail (EP-057)**: valuta codice di prodotto (`.py/.ts`). Fleet-health
+  valuta markdown agentici (`.claude/{agents,skills}/*.md`). Scope disgiunto.
+- **code-review-protocol (v2.12)**: valuta output dei dev-agent nei code_path.
+  Fleet-health valuta file meta-framework. Scope disgiunto.
+- **complexity-budget-check**: valuta struttura di TSK (numero step, granularità).
+  Fleet-health valuta lunghezza di unità di contesto. Complementari.
+
+### Config e invarianti locali
+
+Config: `refactor_agent_skills:` in `factory.config.yaml`.
+
+- **R.FH1 (opt-in totale)**: `enabled: false` di default. A flag spento la
+  capability è invisibile ai dev-agent e la factory è identica a v2.40.
+- **R.FH2 (WARNING-only)**: Check 4ap emette WARNING, mai ERROR. Il refactor
+  non è mai imposto.
+- **R.FH3 (fail-open)**: se gli script mancano, il check skip silente. La
+  lint pipeline generale non fallisce.
+
+### Ambito d'uso
+
+- **Auto-mode** (default): rifattorizza unità della factory stessa (`code_path: "."`).
+- **external_target**: differito. Sblocco condizionato a: protocollo topologia
+  esterna ignota validato su ≥1 factory derivata reale.
+
+### Trigger
+
+- Comando esplicito: `/refactor <target>` (via agente `fleet-doctor`).
+- Lint check automatico: Check 4ap (WARNING-only) nel dominio lint.
+- Dispatch orchestrator: `layer: refactor` (opzionale, `scheduler.domains.refactor: false` default).
+
+### Risorse
+
+- `.claude/agents/fleet-doctor.md` — agente owner G1–G11
+- `.claude/skills/refactor-agent-skills.md` — skill operativa (spina dorsale + fasi 0–5)
+- `.claude/skills/references/refactor/` — foglie di riferimento:
+  - `topologia-e-dispatch.md` — specie, topologia, meccanica dispatch, V-9
+  - `criteri-di-taglio.md` — tassonomia contenuti, criteri di taglio, trigger, anti-pattern
+  - `integrita-riferimenti.md` — forme di riferimento, gate di grafo G9–G11
+  - `igiene-flotta.md` — ottimizzazioni di flotta oggettive
+  - `protocollo-test-equivalenza.md` — Fase 4 completa
+- `tools/refactor/analizza_target.py` — inventario, outline, verdetto soglie
+- `tools/refactor/mappa_riferimenti.py` — grafo riferimenti, gate G9–G11
+- `tools/refactor/verifica_flotta.py` — gate strutturali G1–G8
+- `.claude/skills/lint-checks-agent-fleet.md` — Check 4ap
+- `wiki/runbooks/skill-hygiene.md` — runbook narrativo, esempi d'uso
+
+Fonte: EP-060 | `raw/refactor-agent-skills/SKILL.md` (V-1..V-9, G1..G11)
+
+### Criteri di taglio applicati (empirical evidence 11 pilot)
+
+Sette criteri unici applicati durante i pilot EP-060, mai riusati:
+
+| # | Criterio | Pilot | Quando applicare |
+|---|---|---|---|
+| 1 | Per fase del flusso | #1 tavola-rotonda-protocol, #9 functional-oracle | Skill sequenziale con fasi distinte, ognuna con input/output dichiarato |
+| 2 | Per variante versione | #2 factory-bootstrap | Meta-comando dispatcher con case-per-version che cresce linearmente |
+| 3 | Per frequenza d'uso | #3 tavola-rotonda-moderatore, #10 parallel-scheduling, #11 dev-protocol | Corpo con zone always-on (Class A) + zone opt-in (Class B) chiaramente separate |
+| 4 | Per opt-in capability | #4 fe-dev | Corpo dominato da opt-in section per capability config (ognuna con flag distinto) |
+| 5 | Per fase pesante | #5 prototype-generation | Skill con fasi molto grandi + logica per-backend già delegata a skill secondarie |
+| 6 | Per destinazione contenuto | #6 commands/prototype | Command con 3 audience distinte (agent execution / user output / operator docs) |
+| 7 | Per famiglia (dedup) | #8 lint-checks | Skill con famiglie modulari già estratte ma spina non allineata (allineamento + dedup) |
+
+Casi speciali:
+- **Pilot #7 (prototype-generator)**: verdetto NO-REFACTOR motivato — dominanza Classe A + micro-foglie anti-pattern. Dimostra che la capability discrimina target cohesive da target misto.
+
+### Metriche empirical evidence (11 pilot Wave D)
+
+| Metrica | Valore |
+|---|---|
+| Pilot totali | 11 (10 ACCEPT + 1 NO-REFACTOR motivato) |
+| Righe corpo totali eliminate | ~6300 |
+| Foglie totali create | 27 |
+| Convenzioni directory validate | 3 (agents/skills/commands references) |
+| Test empirici TSK-546 AC2 consecutivi ACCEPT | 7 |
+| Riduzione min | -17.6% (pilot #3, VALUTARE cohesive borderline) |
+| Riduzione max | -94.6% (pilot #8 lint-checks, allineamento EP-052) |
+| Riduzione media (10 accept) | ~-58% |
+
+### Riferimenti ADR
+
+- **ADR-EP060-001**: boundary + Pattern A + PA-5 + owner G1-G11
+- **ADR-EP060-002**: pattern emergenti (trilogia directory + drift reconciliation + fix inline 2 famiglie + Class A anchor + T3 soft-fail)
+- **ADR-EP060-003**: external_target foundation (5 decisioni sblocco Decisione 5)

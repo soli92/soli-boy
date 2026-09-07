@@ -383,6 +383,93 @@ derivare "chi può fare cosa" da YAML, senza leggere il body testuale degli agen
 
 ---
 
+## 9. Release Domain Dispatch Policy (EP-059, opt-in)
+
+### Trigger
+
+Attivo **se e solo se** `scheduler.domains.release: enabled` (default `false`, opt-in).
+A flag spento (default) → no-op silenzioso; il dominio `release` non viene schedulato
+automaticamente (R.P3).
+
+### Condizione di attivazione per TSK
+
+Un TSK entra nel dominio `release` se e solo se ha `layer: release` nel frontmatter.
+
+### Esecutore
+
+Agente `release-manager` (`.claude/agents/release-manager.md`).
+Chain deterministica: se `release-manager` non è scaffoldato nella factory →
+**STOP fail-loud** con messaggio:
+```
+Dominio release: agente `release-manager` non trovato al path
+`.claude/agents/release-manager.md`. Abilitare il dominio solo dopo aver scaffoldato
+l'agente (vedi EP-059).
+```
+
+### Vincoli
+
+- **Mai scheduling autonomo**: il dominio `release` viene attivato **solo su delega
+  esplicita** dell'orchestrator. Non entra nei wave standard di `/run`.
+- **Gate umano obbligatorio**: ogni TSK con `layer: release` richiede conferma esplicita
+  prima del dispatch (PATTERN §7 r.16). L'orchestrator propone, non esegue direttamente.
+- **Single-writer** `release_status:`: solo `release-manager` scrive questo campo nel
+  frontmatter dei TSK `layer: release`.
+- La capability slug corrispondente è `release-management` (tabella §8).
+
+### Logging
+
+Appendere entry in `wiki/log.md` al completamento di ogni TSK `layer: release`:
+```
+release | release-manager <TSK-id> → <verdict> | <ISO-8601>
+```
+
+---
+
+## 10. Refactor Skill Layer Dispatch Policy (EP-060, opt-in)
+
+### Trigger
+
+Attivo **se e solo se** `factory.config.yaml.refactor_agent_skills.enabled: true`.
+A flag spento (default) → no-op silenzioso; il dominio `refactor` non viene schedulato
+automaticamente (R.P3).
+
+### Condizione di attivazione per TSK
+
+Un TSK entra nel dominio `refactor` se e solo se ha `layer: refactor` nel frontmatter,
+oppure se l'utente invoca esplicitamente `/refactor <target-path>`.
+
+### Esecutore
+
+Agente `fleet-doctor` (`.claude/agents/fleet-doctor.md`).
+Chain deterministica: se `fleet-doctor` non è scaffoldato nella factory →
+**STOP fail-loud** con messaggio:
+```
+Dominio refactor: agente `fleet-doctor` non trovato al path
+`.claude/agents/fleet-doctor.md`. Abilitare il dominio solo dopo aver scaffoldato
+l'agente (vedi EP-060).
+```
+
+### Vincoli
+
+- **Mai scheduling autonomo**: il dominio `refactor` viene attivato **solo su delega
+  esplicita** dell'orchestrator o dell'utente. Non entra nei wave standard di `/run`.
+- **Gate umano obbligatorio in Fase 2 (Piano)**: ogni refactor richiede approvazione
+  esplicita del piano prima dell'esecuzione (PATTERN §7 r.16). L'orchestrator propone,
+  non esegue direttamente.
+- **Config-gate**: se `refactor_agent_skills.enabled: false` → STOP esplicito con
+  istruzioni di attivazione (gestito da `fleet-doctor` al boot). Il dispatcher non
+  bypassa questo gate.
+- La capability slug corrispondente è `refactor-orchestration` (tabella §8).
+
+### Logging
+
+Appendere entry in `wiki/log.md` al completamento di ogni TSK `layer: refactor`:
+```
+refactor | fleet-doctor <target-path> → <verdetto> | <ISO-8601>
+```
+
+---
+
 ## Cross-link
 
 - `orchestrator.md` — dispatcher di questa skill
@@ -393,3 +480,5 @@ derivare "chi può fare cosa" da YAML, senza leggere il body testuale degli agen
 - `functional-oracle-protocol.md` — §5
 - `parallel-scheduling.md` — algoritmo DAG sottostante al dispatch
 - `lint-checks.md` Check 4ai — agent infrastructure integrity (tool + skill + command validation)
+- `release-protocol.md` — skill orchestrazione release (4 fasi: preparazione → validazione → tag → post-release) — §9
+- `refactor-agent-skills.md` — skill orchestrazione refactor (5 fasi: Ricognizione → Piano → Esecuzione → Verifica → Consegna) — §10

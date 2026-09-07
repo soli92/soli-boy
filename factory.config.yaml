@@ -4,8 +4,8 @@
 # Questo file è CONFIG (cambia raramente, sotto controllo umano), non stato.
 # Lo stato del progetto resta derivato dal filesystem + wiki/log.md (PATTERN §8).
 
-pattern_version: "2.33" # bump 2.21→2.24 (2026-06-26) → 2.25 (2026-07-01) → 2.26 (2026-07-02) → 2.27 (2026-07-06): upgrade a v2.27 (Tavola Rotonda Mode EP-039, opt-in). → 2.33 (2026-07-17): upgrade a v2.33 (Content Share Consumer Layer EP-048, opt-in).
-updated: "2026-07-06"
+pattern_version: "2.41" # bump 2.21→2.24 (2026-06-26) → 2.25 (2026-07-01) → 2.26 (2026-07-02) → 2.27 (2026-07-06): upgrade a v2.27 (Tavola Rotonda Mode EP-039, opt-in). → 2.33 (2026-07-17): upgrade a v2.33 (Content Share Consumer Layer EP-048, opt-in). → 2.34 (2026-07-21): lint-checks modulari + governance EP-049..052. → 2.36 (2026-07-30): backport EP-053 onboarding + R.21 locking + ai_attribution_policy. → 2.37: code-intelligence stack L1/L2/L3 opt-in. → 2.38: llm_wiki EP-055+EP-056 wiki_sweep. → 2.39: EP-057 ponytail decision ladder. → 2.40 (2026-09-02): EP-059 backport release-manager + tpm-reconcile + statusline-ledger. → 2.41 (2026-09-07): EP-060 fleet health opt-in (fleet-doctor + refactor-agent-skills + Check 4ap).
+updated: "2026-09-07"
 
 owner: soli92
 language: it
@@ -511,3 +511,61 @@ content_share:
     prototype: true
     analytics_report: true
     custom: true
+
+# === Code Intelligence Stack (v2.37, EP-054, PATTERN §code_intelligence) — opt-in ==
+# Stack a tre layer local-first. Zero dipendenze esterne. Default off (R.CI1).
+# L1: universal-ctags (lookup esatto simbolo); L2: tree-sitter+nomic+LanceDB (semantic);
+# L3: graphify affected (blast radius pre-check in Fase 0.bis dev-protocol).
+code_intelligence:
+  enabled: false                         # opt-in totale (default off)
+  l1_ctags:
+    enabled: false
+  l2_semantic:
+    enabled: false
+  l3_impact:
+    enabled: false
+
+# === AI Attribution Policy (v2.36, EP-053, PATTERN §23.9) — opt-in =================
+# Sopprime tracce AI nei commit per repo cliente che non vuole AI attribution.
+# Imposta suppress_ai_traces: true + usa tools/vcs/sm-commit.sh per i commit cliente.
+ai_attribution_policy:
+  suppress_ai_traces: false              # opt-in — imposta true solo per repo cliente no-AI
+
+# === Wiki Sweep (v2.38, EP-056, PATTERN §35 Wiki Keeper 2.0) — opt-in ==============
+# Sweep-reviews semantico con resolution loop bounded gated. Default off.
+wiki_sweep:
+  enabled: false                         # opt-in (EP-056 Wiki Keeper 2.0)
+  resolution_loop_max: 3
+  review_batch_size: 10
+
+# === Ponytail Decision Ladder (v2.39, EP-057, PATTERN §ponytail) — opt-in ==========
+# YAGNI gate a 7 livelli. Lint Check 4ao WARNING-only post-develop + Pass 4 advisory.
+# R.PY1: security/a11y/trust-boundary inviolabili (non bypassabile).
+# Richiede code_quality.enabled: true per passes.yagni_ladder (HARD DEP).
+ponytail:
+  enabled: false                         # opt-in totale (default off)
+  passes:
+    yagni_ladder: false
+  lint:
+    severity: warning
+  audit:
+    exclude_patterns: []
+
+# === Fleet Health — Refactor Agent Skills (v2.41, EP-060, PATTERN §36) — opt-in ====
+# Refactor di skill/agenti/flotte via divulgazione progressiva (5 fasi 0–5).
+# Vincoli V-1..V-9; gate G1..G11; snap/rollback via V-6; Pattern A dispatch-safe.
+# Agente owner: fleet-doctor. Zero dipendenze esterne (stdlib Python).
+refactor_agent_skills:
+  enabled: false                         # opt-in totale, R.FH1 (default off)
+  default_target: "."
+  snapshot_dir: ".fleet-health/workspace"
+  reports_dir: ".fleet-health/reports"
+  thresholds:
+    error: 500
+    warning: 300
+    body_target: 250
+    leaf_min: 50
+    leaf_max: 250
+  sampling:
+    fan_in_floor: 5
+  injection_globs: []
