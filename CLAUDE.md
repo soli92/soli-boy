@@ -1,6 +1,7 @@
 # CLAUDE.md — soli-boy
 
-Questo repo è una **Agentic Factory llm-wiki++ v2.27** scaffoldata da `factory-bootstrap`.
+Questo repo è una **Agentic Factory llm-wiki++ v2.42** scaffoldata da `factory-bootstrap`
+(meta-prompt seed corrente: [`meta-prompts/v2-42/factory-bootstrap.md`](meta-prompts/v2-42/factory-bootstrap.md); catena upgrade: v2.27 → v2.33 → v2.34 → v2.36 → v2.37 → v2.38 → v2.39 → v2.40 → v2.41 → v2.42).
 Segue il contratto universale definito in [`PATTERN.md`](PATTERN.md) (agent-agnostic,
 multi-adapter, compression layer a due assi).
 

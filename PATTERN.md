@@ -4811,3 +4811,124 @@ Casi speciali:
 - **ADR-EP060-001**: boundary + Pattern A + PA-5 + owner G1-G11
 - **ADR-EP060-002**: pattern emergenti (trilogia directory + drift reconciliation + fix inline 2 famiglie + Class A anchor + T3 soft-fail)
 - **ADR-EP060-003**: external_target foundation (5 decisioni sblocco Decisione 5)
+
+## §37 — Session Observability (EP-061 + EP-062, v2.42, opt-in)
+
+Introdotto in v2.42. Pattern **agent-agnostic** per l'osservazione post-hoc
+dell'attività agentica di una sessione conclusa. Rileva anomalie via regole
+deterministiche su un fan-in di transcript strutturati (main + sub-agenti).
+Adapter-neutral: la sorgente dati è il transcript JSONL dell'adapter attivo
+(Claude Code, Cursor, Aider…); ogni adapter è responsabile di fornire un walker
+compatibile.
+
+Origine: Tavola Rotonda TR-c4e8f1b2 (2026-09-08, forced-synthesis Round 3).
+Blackboard: `wiki/decisions/tavola-rotonda-c4e8f1b2-...-2026-09-08.md`.
+
+### Principi fondanti
+
+1. **Determinism-first**: la rilevazione anomalie è 100% regole deterministiche
+   su campi strutturati (usage, stop_reason, timestamp, attribution). LLM
+   *advisory* ammesso solo in sezioni narrative del report (`## Punti Aperti`,
+   `## Provenienza & limiti`). Mai per detection.
+2. **Post-hoc only, mai in-sessione** (invariante R-SAA-8): l'analisi opera su
+   sessioni **chiuse** (heuristica mtime + env var CLAUDE_SESSION_ID). Motivo:
+   i file `<session-uuid>/subagents/*.jsonl` sono in append durante l'esecuzione
+   — letture in-sessione producono race condition (tail troncato, JSON parziale)
+   e circolarità (l'analizzatore si include nel campione).
+3. **Read-only + confinamento scrittura in `raw/`** (R-SAA-1, R-SAA-2): mai
+   scrittura in `~/.claude/`, `code_path`, `wiki/` (eccetto append `wiki/log.md`).
+   L'unico output è `raw/YYYY-MM-DD-session-analysis-<id-8char>.{md,json}`.
+4. **Redazione PII non negoziabile** (R-SAA-3): strip path assoluti utente,
+   email (tranne owner), credential shapes (regex `sk-*`, `Bearer *`, `.env`),
+   body di `tool_result`. `evidence_excerpt` cap 200 char con marker
+   `[TRUNCATED]`.
+5. **Nessun auto-fix, nessun ingest wiki automatico** (R-SAA-5, R-SAA-6): il
+   report ha frontmatter invariante `ingest_eligible: false`,
+   `wiki_ingest_policy: incidents-only`, `ttl_days: 90`. Ogni raccomandazione è
+   testuale — mai `auto_apply`. L'azione è sempre umana o delegata a
+   fleet-doctor (che ha propri gate G1-G11).
+6. **Anti-fabbricazione via provenance** (R-SAA-7): ogni anomalia DEVE avere
+   `provenance: {source_field, source_file}` valorizzato — traccia esatta al
+   campo del tool che l'ha prodotta. Se una regola non riesce a citare la
+   source → skip l'anomalia (fail-loud su stderr, mai emettere anomalia
+   fabbricata).
+7. **Schema-version guard** (R-SAA-9): il walker deve mantenere un
+   `SUPPORTED_CC_VERSIONS` esplicito. Versione ignota → modalità degradata con
+   WARNING fail-loud (mai parsing "best effort" silenzioso). Fixture di
+   transcript reale versionata in `tests/fixtures/transcripts/` + contract-test
+   che rompe se lo schema drifta.
+8. **Kill criterion §23.8 obbligatorio pre-codice** (R-SAA-10): la capability
+   dichiara `sunset_condition:` nel frontmatter TSK dell'EP prima
+   dell'implementazione. Soglie oggettive misurate ex-post: <N anomalie
+   azionabili per periodo → sunset automatico senza bypass.
+
+### Architettura di riferimento (thin-agent / fat-skill / deterministic-tools, §29)
+
+```
+Comando (/session-analysis)
+    → Skill (session-analysis-protocol.md, 5 fasi)
+        → Tool chain deterministica Python stdlib-only:
+            → parse-transcript.py    (fan-in main + subagents, normalize, redaction, R-SAA-8 gate)
+            → fleet-metrics.py       (rollup per-agente/modello/wave, pricing, dispatch_efficiency)
+            → detect-anomalies.py    (regole deterministiche → anomalie con provenance)
+            → generate-report.py     (dual md+JSON in raw/, frontmatter canonico, 7 sezioni obbligatorie)
+        → Handoff advisory verso fleet-doctor (§36) via campo fleet_recommendations
+```
+
+**Perché tool separati e non un unico script**: ogni tool è testabile in
+isolamento con fixture, riusabile in altre pipeline (es. debug ad-hoc), e
+sostituibile (chi vuole detector custom sostituisce solo `detect-anomalies.py`).
+
+### Tassonomia anomalie v1 (deterministica, adapter-agnostic)
+
+3 categorie **core** enabled by default:
+
+- **ERROR**: pattern testuali `(?i)error|failed|fatal` in `stop_reason` (NON il
+  flag `is_error` — invariante rilevato: sempre 0 su Claude Code 2.1.258).
+- **BUDGET**: `session_totals.cost_usd_approx ≥ budget.max_cost_usd`; tier
+  mismatch (opus per task con `token_out < 500`).
+- **DISPATCH**: stesso agent invocato >2 volte in stessa wave; wave con
+  `dispatch_efficiency.score < 0.5` (parallelismo non sfruttato).
+
+2 categorie **opt-in roadmap** (`--enable-latency`, `--enable-fleet`):
+
+- **LATENCY**: straggler (`p85_elapsed_ms > 2 × mediana per tipo agente`).
+- **FLEET**: skill citata in `Agent` tool_call ma non trovata in
+  `.claude/skills/`.
+
+Scope numerico e naming sono empirici (misura signal/noise su fixture reali;
+ferma tassonomia dove signal/noise ≥ soglia). Categorie escluse dalla v1
+(SAA-V/C/G/O/S, GOVERNANCE) restano roadmap fino a evidenza di segnale reale.
+
+### Boundary con altri layer
+
+| Layer | Ruolo | Confine con Session Observability |
+|---|---|---|
+| Token Ledger EP-022 (`show-session-tokens.py`) | Cattura cheap in-session/on-Stop | Session Observability legge ledger + arricchisce con analisi anomalie post-hoc |
+| Analytics EP-009/010 (`analytics-reporter`) | Aggregati economico-progettuali (per-TSK, per-wave, per-sprint) | analytics-reporter = **writer** di `analytics/events/`; session-analyst = **reader**. Ortogonali, due agenti, stessa fonte. |
+| Fleet Doctor EP-060 (§36) | Refactor statico skill/agenti | session-analyst produce `fleet_recommendations` advisory; fleet-doctor consuma opzionalmente. Flusso unidirezionale. Mai auto-invoke. |
+| Code Reviewer CQRL EP-002/012 (§19) | Qualità codice per-TSK | Confine netto: CQRL su diff codice; session-analyst su transcript agentico. |
+| Wiki Keeper (§35) | Ingest wiki | `ingest_eligible: false` invariante: report session-analysis MAI ingeriti in wiki (evita loop di auto-analisi). Pattern aggregabili in `wiki/patterns/` solo con gate umano esplicito. |
+
+### Prerequisito hard: telemetry integrity (EP-062)
+
+Il pattern §37 non è affidabile senza un walker che catturi correttamente
+l'attività dei sub-agenti dell'adapter attivo. Su Claude Code 2.1.258+ i
+sub-agenti vivono in `<session-uuid>/subagents/agent-*.jsonl` (directory
+separata), non nel JSONL principale. Il campo `isSidechain` è `false` ovunque
+nel main → attribuzione via `isSidechain` produce cecità sul 60%+ dell'attività.
+EP-062 Fleet Telemetry Hardening ripara il walker + aggiunge schema-guard +
+fixture + contract-test. Precondizione **hard** per EP-061.
+
+Adapter diversi (Cursor, Aider…) forniranno il proprio walker equivalente.
+Il pattern §37 è agent-agnostic: la skill invoca il walker come contratto
+di interfaccia (input: transcript path; output: JSON normalizzato con
+attribuzione main/subagent).
+
+### Riferimenti
+
+- **Blackboard TR-c4e8f1b2**: `wiki/decisions/tavola-rotonda-c4e8f1b2-...-2026-09-08.md`
+- **Wiki concept**: `wiki/concepts/session-agentic-analyser.md`
+- **Runbook handoff**: `wiki/runbooks/session-analysis-fleet-doctor-handoff.md`
+- **Precedente diagnosi**: `analytics/ANALYTICS-DIAGNOSIS.md` (TSK-407 EP-049, TSK-549 EP-062)
+- **Test contract**: `tests/test_harvest_contract.py` (7 test EP-062), `tests/test_session_analysis_e2e.py` (10 test EP-061)
