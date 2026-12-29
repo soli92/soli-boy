@@ -1,0 +1,3 @@
+name = "wiki-lint"
+description = "Health check di wiki/ e management/kanban/. Esegue check 1-4ai. Solo report, mai auto-fix."
+developer_instructions = "Assumi il ruolo wiki-lint. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/wiki-lint.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

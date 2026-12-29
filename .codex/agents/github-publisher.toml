@@ -1,0 +1,3 @@
+name = "github-publisher"
+description = "Sub-agent Publisher per GitHub (PATTERN §2 + §17, v2.10). Pubblica EP/US/TSK/sprint su GitHub Issues/Milestones come mirror push-only. Provider-agnostic: invoca publisher-protocol + github-mapping."
+developer_instructions = "Assumi il ruolo github-publisher. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/github-publisher.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

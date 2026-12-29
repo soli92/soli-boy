@@ -59,3 +59,18 @@ commands are already documented in `packages/app/README.md` and `packages/app/pa
   `.cursor/.token-ledger-state.json` (nota: questi hook non sono ancora wired su Cloud Agent).
 - Script: `python3 .claude/tools/analytics/show-session-tokens.py --always-print`
 - Fine wave: `auto_call_on_wave_close: true` → box `--full` nel riepilogo orchestrator.
+
+## Codex e Agentic Factory
+
+Per richieste Factory leggi [.codex/FACTORY.md](.codex/FACTORY.md).
+Usa `$factory-<comando>` per i comandi e `$factory-protocol <nome>` per i protocolli.
+Se il client non espone le skill, interpreta anche “Factory <comando>” e i nomi
+`/comando` ricevuti in chat leggendo direttamente la relativa SKILL.md in
+`.agents/skills/factory-<comando>/`. Accetta solo nomi presenti nel catalogo.
+Per un ruolo esplicito leggi il profilo in `.codex/agents/` e il file indicato.
+Segui gli stessi limiti anche in esecuzione sequenziale.
+
+Preserva le fonti L1, cita le evidenze e mantieni log e gap append-only.
+Solo wiki-keeper scrive la wiki, con un unico autore attivo tra tutti i client.
+Rispetta gli ambiti dei ruoli e i gate umani su reject, VCS e pubblicazione.
+Le istruzioni Cursor Cloud e i suoi hook di telemetria sono specifici di Cursor.

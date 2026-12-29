@@ -1,0 +1,3 @@
+name = "tpm"
+description = "Fase 2 di L4 — produce task atomici TSK-*.md e rigenera sprint.md."
+developer_instructions = "Assumi il ruolo tpm. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/tpm.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

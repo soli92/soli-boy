@@ -1,0 +1,3 @@
+name = "wiki-keeper"
+description = "Trasforma raw/*.txt + raw/images/ in wiki/ strutturata (karpathy-style). Unico autore di wiki/."
+developer_instructions = "Assumi il ruolo wiki-keeper. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/wiki-keeper.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

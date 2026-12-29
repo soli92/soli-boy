@@ -1,0 +1,3 @@
+name = "sync-docs"
+description = "Sub-agent Sync per la sorgente PDF (PATTERN §2 + §16). Estrae testo + immagini dai PDF in raw/."
+developer_instructions = "Assumi il ruolo sync-docs. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/sync-docs.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

@@ -1,0 +1,3 @@
+name = "be-dev"
+description = "Backend developer agent — consuma TSK con layer=be e consumer=agent, scrive codice in code_path."
+developer_instructions = "Assumi il ruolo be-dev. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/be-dev.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

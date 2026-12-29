@@ -1,0 +1,26 @@
+adapter_name: codex
+adapter_folder: .codex
+runtime: codex
+maturity: partial
+contract_version: "2.42"
+role_profile: hybrid
+orchestration:
+  profile: sequential
+  features:
+    local_fs_read: true
+    local_fs_write: true
+    subagent_fanout: partial
+    parallel_dispatch: partial
+    hooks: false
+    mcp: true
+    shell: true
+  degrade:
+    subagent_fanout: "Ruoli in sequenza salvo controlli indipendenti obbligatori"
+mappings:
+  agent:
+    file_path_template: ".codex/agents/{name}.toml"
+  command:
+    file_path_template: ".agents/skills/factory-{name}/SKILL.md"
+  skill:
+    runtime_construct: "$factory-protocol {name}"
+    file_path_template: ".claude/skills/{name}.md"

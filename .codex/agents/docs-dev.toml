@@ -1,0 +1,3 @@
+name = "docs-dev"
+description = "Documentation/meta-framework developer agent — consuma TSK con layer=docs e consumer=agent, scrive documentazione, skill, command, agent, config e file di progetto nel code_path. In modalità riflessiva (code_path='.') opera sui file della factory stessa."
+developer_instructions = "Assumi il ruolo docs-dev. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/docs-dev.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

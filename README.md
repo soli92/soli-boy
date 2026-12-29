@@ -49,7 +49,7 @@ Moduli principali:
 
 Oltre a essere l'app, questo repo è gestito come **Agentic Factory**: una knowledge base
 wiki-style + pipeline multi-agente (ingest → planning → design → task → sviluppo) governata
-dal contratto in [`PATTERN.md`](PATTERN.md). Adapter runtime: `.claude/` e `.cursor/`.
+dal contratto in [`PATTERN.md`](PATTERN.md). Adapter runtime: `.claude/`, `.cursor/` e [Codex](.codex/FACTORY.md).
 
 ```
 raw/                     L1 — input grezzi (specifiche, mockup) — read-only

@@ -1,0 +1,3 @@
+name = "tutor"
+description = "Tutor adattivo EP-045 — risponde a domande pedagogiche con tag epistemici L1/L2/L3, retrieval citato e scaffolding adattivo. Attivato via capability_formativa.enabled."
+developer_instructions = "Assumi il ruolo tutor. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/tutor.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

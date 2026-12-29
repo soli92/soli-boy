@@ -1,0 +1,3 @@
+name = "wiki-keeper-worker"
+description = "Sub-agent di wiki-keeper. Analizza UN solo raw .txt e ritorna candidate-pages JSON. Non scrive su disco."
+developer_instructions = "Assumi il ruolo wiki-keeper-worker. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/wiki-keeper-worker.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

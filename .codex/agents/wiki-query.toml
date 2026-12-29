@@ -1,0 +1,3 @@
+name = "wiki-query"
+description = "Risponde a domande NL leggendo solo wiki/. Persistenza di default; flag --ephemeral per skip."
+developer_instructions = "Assumi il ruolo wiki-query. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/wiki-query.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

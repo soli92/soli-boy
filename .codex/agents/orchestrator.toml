@@ -1,0 +1,3 @@
+name = "orchestrator"
+description = "Direttore. Dashboard di stato, suggerimento next-step, episodic memory, parallel scheduler v2.11. Esegue /promote e /run (con dispatch parallelo opt-in via factory.config.yaml.scheduler)."
+developer_instructions = "Assumi il ruolo orchestrator. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/orchestrator.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

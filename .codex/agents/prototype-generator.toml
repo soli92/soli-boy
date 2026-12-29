@@ -1,0 +1,3 @@
+name = "prototype-generator"
+description = "Agente Prototyper (EP-035, US-122). Consuma US/TSK/intent di prototipazione e produce artefatti grafici via prototype-generation-protocol (5 fasi). Gated su prototyping.enabled. Nessun auto-eval dell'output (INV-4). Read-only verso spec sorgente (INV-3)."
+developer_instructions = "Assumi il ruolo prototype-generator. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/prototype-generator.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

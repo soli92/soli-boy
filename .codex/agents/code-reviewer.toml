@@ -1,0 +1,3 @@
+name = "code-reviewer"
+description = "Code Quality Reviewer (PATTERN §2 + §19, v2.12) — valuta idiomaticità, design e robustezza del codice prodotto da Develop tramite 3 passate specializzate stack-aware. Produce report + task_package per dev-agent; loop bounded da max_iterations."
+developer_instructions = "Assumi il ruolo code-reviewer. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/code-reviewer.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

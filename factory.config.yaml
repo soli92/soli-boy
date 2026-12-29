@@ -40,6 +40,9 @@ adapters:
   - name: cursor
     folder: .cursor
     maturity: full
+  - name: codex
+    folder: .codex
+    maturity: partial
 
 # Topologia: full-stack-agents → tutti i dev-agent (be/fe/db/qa)
 topology: full-stack-agents

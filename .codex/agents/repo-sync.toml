@@ -1,0 +1,3 @@
+name = "repo-sync"
+description = "Estrae un documento di specifiche markdown da un repository esistente (PATTERN §2 + §16, v2.12). Sub-agent Sync per la sorgente \"repo locale\". Scrive solo nel proprio scope di raw/. Read-only verso il repo scansionato (§7 r.17)."
+developer_instructions = "Assumi il ruolo repo-sync. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/repo-sync.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

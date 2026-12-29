@@ -1,0 +1,3 @@
+name = "db-dev"
+description = "Database developer agent — consuma TSK con layer=db e consumer=agent, scrive migration/schema in code_path."
+developer_instructions = "Assumi il ruolo db-dev. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/db-dev.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."
