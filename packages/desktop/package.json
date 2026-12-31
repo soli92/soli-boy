@@ -1,7 +1,7 @@
 {
   "name": "@soli-boy/desktop",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Soli-boy — shell desktop Electron (ADR-007). Renderer = dist/ di @soli-boy/app.",
   "main": "build/main.js",
   "engines": {

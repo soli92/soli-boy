@@ -145,8 +145,11 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          # Un secret assente arriva come variabile vuota: electron-builder la
+          # leggerebbe come percorso del certificato ("... not a file").
+          [ -n "$CSC_LINK" ] || unset CSC_LINK CSC_KEY_PASSWORD
           EXTRA_CONFIG=()
-          if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "$CSC_LINK" ]; then
+          if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "${CSC_LINK:-}" ]; then
             EXTRA_CONFIG+=(--config.mac.notarize=true)
             echo "Notarization enabled (Apple + CSC secrets present)"
           else
