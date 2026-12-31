@@ -1,0 +1,3 @@
+name = "gitlab-publisher"
+description = "Sub-agent Publisher per GitLab (PATTERN §2 + §17). Pubblica EP/US/TSK non chiusi del kanban sul progetto"
+developer_instructions = "Assumi il ruolo gitlab-publisher. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/gitlab-publisher.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

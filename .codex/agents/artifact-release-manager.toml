@@ -1,0 +1,3 @@
+name = "artifact-release-manager"
+description = "Agente di rilascio di artefatti applicativi a profili (container-gitops, package-registry,"
+developer_instructions = "Assumi il ruolo artifact-release-manager. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/artifact-release-manager.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

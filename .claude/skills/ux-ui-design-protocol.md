@@ -1,6 +1,9 @@
 ---
 name: ux-ui-design-protocol
-description: Skill procedurale design UX/UI — 6 step (Brief → DS → Deliverable → A11y by Design → Assunzioni → Handoff Review). No auto-eval: ogni output va a ux-ui-review-protocol. Capability opt-in v2.18, PATTERN §3 UX/UI Design.
+description: >-
+  Skill procedurale design UX/UI — 6 step (Brief → DS → Deliverable → A11y by Design → Assunzioni
+  → Handoff Review). No auto-eval: ogni output va a ux-ui-review-protocol. Capability opt-in
+  v2.18, PATTERN §3 UX/UI Design.
 ---
 # Protocollo UX/UI Design — produzione deliverable in 6 step + handoff obbligatorio
 
@@ -24,7 +27,7 @@ Riferimenti: ADR-020 (schema EP-008 consolidato — handoff designer → fe-dev 
 `ui_design_spec:`, config block `ux_ui:`, deliverable single-shot), ADR-017 (riuso infra
 screenshot + `render_component` come **snippet inline** in questa skill con fallback
 testuale, NON skill autonoma), ADR-018 (cascata default Design System). Runbook narrativo
-source-of-truth: [`wiki/runbooks/ux-ui-design-runbook.md`](../../wiki/runbooks/ux-ui-design-runbook.md).
+source-of-truth: `wiki/runbooks/ux-ui-design-runbook.md`.
 Wiki: [[ux-ui-review-design-capability]], [[ux-ui-rubric-anti-subjectivity]].
 
 [^src: management/kanban/EP-008-ux-ui-review-design-capability/US-029-skill-ux-ui-design-protocol/US-029.md §Business Rules]
@@ -81,39 +84,61 @@ eventualmente usati sono tracciati per lo Step 5.
 
 ---
 
-## Step 2-bis — Art-Director Coordination (EP-019, gate condizionale, ADR-068)
+## Step 2-bis — Gate pre-generazione Design Intelligence (condizionale, opt-in EP-019)
 
-> **Gate condizionale**: questo step è attivo SOLO se
-> `factory.config.yaml.design_intelligence.enabled: true` AND
-> `factory.config.yaml.design_intelligence.art_director: true`.
-> A flag spento → **no-op totale**, si passa direttamente allo Step 3 (backward compat R.P3).
+**Trigger**: eseguire questo step **SOLO** se `factory.config.yaml.design_intelligence.enabled: true`.
+A flag spento (default): **SKIP** — procedere direttamente allo Step 3 (no-op totale, R.P3).
 
-**Input**: `{ds_source, tokens, known_patterns[]}` dallo Step 2 + TSK-id corrente.
+**Ordine obbligatorio** (ADR-068 §B): `art-director (tema/DSL) → design-rationale gate (reasoning-first) → Step 3`.
 
-**Azione** — invocare la skill
-[`art-director-coordination-protocol`](./art-director-coordination-protocol.md):
+### Sub-step A — Art-Director Coordination
 
-1. La skill produce la **DSL intermedia `art_director_spec`** (colori, tipografia, spaziatura,
-   gerarchia, component variants) che vincola i generatori FE prima della produzione.
-2. Il path della DSL (`code_quality/reports/<TSK-id>-art-director-spec.{json,md}`) è l'output
-   canonico. Il fe-dev e i generatori consumano la DSL **solo via path** (R.D1 — no canale
-   laterale, no stile inline al di fuori della DSL, ADR-068 §C).
-3. Se la skill ritorna `status: fail` (token non tracciabili) → iterare max 2 volte prima di
-   gate umano.
-4. Se la skill ritorna `status: noop` (flag spento) → proseguire normalmente allo Step 3.
+**Azione**: invocare la skill `art-director-coordination-protocol` come step pre-generazione.
 
-**Design Rationale gate** (se `art_director: true`): prima di passare allo Step 3, il designer
-documenta il **rationale strutturato** come pre-deliverable:
-- _Perché questo tema e non un'alternativa?_ (minimo 1 punto per scelta non ovvia)
-- _Come le scelte del DS vincolano il deliverable?_ (linea per ogni token hard)
-- _Rischi o trade-off identificati?_ (opzionale, se presenti)
-Il rationale è parte del deliverable del designer (Step 5 — assunzioni) e input per la review
-(Step 3-bis di `ux-ui-review-protocol` quando `critic_enabled: true`).
+La skill produrrà `art_director_spec` (token di colore, tipografia, spaziatura, gerarchia,
+varianti ammesse) in:
+`code_quality/reports/<TSK-id>-art-director-spec.{json,md}`
 
-**Output**: `{art_director_spec_path, ds_level, validation_status}` | `{status: "noop"}`.
+**Se la skill ritorna `status: fail`** → STOP. Non procedere alla produzione del deliverable
+(tema non risolto contro il DS — blocco strutturale).
 
-**Criterio di completamento**: `art_director_spec` validata (pass/warn) o noop dichiarato;
-path registrato come input per Step 3 e Step 6 (Handoff).
+**Se la skill ritorna `status: pass|warn`** → registrare il path come `art_director_spec_path`
+e procedere al Sub-step B.
+
+**Output**: `{art_director_spec_path, ds_level, r_d1_enforced: true}`.
+
+### Sub-step B — Design Rationale Gate (reasoning-first)
+
+**Azione** — prima di produrre il deliverable, dichiarare un **`design_rationale` strutturato**
+per ogni scelta non ovvia. Il rationale si esprime **rispetto** al tema vincolante prodotto
+dall'art-director (Sub-step A) — non in astratto.
+
+**Schema `design_rationale`** (obbligatorio se EP-019 attivo, aggiunto al deliverable):
+
+```yaml
+design_rationale:
+  decision: "<scelta adottata per questo deliverable — es. 'componente card, non tabella'>"
+  alternatives_considered:
+    - option: "<alternativa 1>"
+      reason_rejected: "<perché scartata>"
+  rationale: "<perché questa scelta rispetto al tema art-director e ai vincoli DS>"
+  constraints_applied:
+    - "<constraint del tema che influenza direttamente questa scelta>"
+  consequences:
+    resolution_velocity_impact: >
+      "<impatto sull'intention economy: quanti step richiede all'utente?
+      Elimina elementi distrattivi? Preferisce chiarezza su novità visiva?
+      (input per asse Intention Economy in ux-ui-review-protocol, ADR-070 §E)>"
+```
+
+**Regola reasoning-first**: il deliverable (Step 3) **non inizia** finché `design_rationale`
+non è completo. Produrre il rationale prima del codice/wireframe, non a posteriori.
+
+**Output**: `design_rationale` strutturato (allegato al deliverable dello Step 3).
+
+**Criterio di completamento Sub-step B**: `design_rationale` prodotto con tutti i campi obbligatori;
+`consequences.resolution_velocity_impact` dichiarato (anche come `"no impact identified"` se
+non applicabile — non ometterlo).
 
 ---
 
@@ -178,10 +203,38 @@ Coprire le **5 dimensioni**:
 4. **Ordine navigazione da tastiera** — coerente con il flusso logico del deliverable.
 5. **Empty state / error state** — previsti e comunicati in linguaggio chiaro.
 
-**Output**: il deliverable arricchito con annotazioni a11y per le 5 dimensioni.
+### Stato della persona: sopravvive a un aggiornamento dei dati
+
+Una superficie che si aggiorna (poll, SSE, riavvio della fonte) non deve togliere alla persona ciò che ha già
+fatto. Il deliverable dichiara, per ogni regione che si ridisegna, che cosa si conserva:
+
+| Stato della persona | Deve sopravvivere a | Caso reale | Nota |
+|---|---|---|---|
+| fuoco (elemento attivo, anche su una regione che scorre) | una resa buona, una caduta e un ritorno della fonte | TSK-1174: dopo il riavvio il fuoco cadeva su `BODY` | verificato |
+| `<details>` aperti | la resa successiva e lo stato «non osservabile» | TSK-1152: la riconciliazione per chiave valeva tra due rese buone, non attraverso la caduta | verificato |
+| scorrimento (`scrollTop` della regione) | un poll che riscrive il contenuto | TSK-1149: i riquadri in `<details>` chiusi; guardia sullo scorrimento rossa su main | verificato |
+
+Il progetto indica la **chiave strutturale** di ogni elemento da conservare (contratto §6), non il suo testo.
+Un riquadro nuovo dentro un `<details>` chiuso cambia il dominio di ciò che gli oracoli leggono: lo si dichiara.
+
+### Vincolo di reflow
+
+Con il testo al 200 % a 375 px (contratto, matrice di viewport) niente scorrimento orizzontale e niente
+contenuto sotto una barra ferma: l'altezza della barra si misura, non si assume (A8j, TSK-1179: contenuto largo
+392 px su 375; `scroll-padding-top` fisso a 120 px contro una barra alta 169). Nota: **verificato**.
+
+### Nota di stato: `verificato` o `dichiarato`
+
+Ogni nota di a11y o di stato del deliverable porta una delle due parole. `verificato` cita il comando o la
+misura; `dichiarato` e' un'intenzione di progetto non ancora misurata. Una nota senza la parola e' un difetto:
+il reviewer la legge come `dichiarato`. Contrasto e conformita' restano a `run_a11y_scan` (contratto §1).
+
+**Output**: il deliverable arricchito con annotazioni a11y per le 5 dimensioni, la tabella dello stato della
+persona e il vincolo di reflow, ogni nota con `verificato` o `dichiarato`.
 
 **Criterio di completamento**: tutte le 5 dimensioni indirizzate (o esplicitamente delegate
-a `run_a11y_scan` in review per il contrasto non calcolabile).
+a `run_a11y_scan` in review per il contrasto non calcolabile); stato della persona dichiarato per ogni regione
+che si ridisegna.
 
 ---
 
@@ -247,6 +300,11 @@ Il `ui-designer` **suggerisce** nel proprio output il path da allegare al TSK FE
 
 **Output**: deliverable consegnato alla Review (e suggerimento path per `ui_design_spec`).
 
+> Il deliverable scritto in `code_quality/reports/<TSK-id>-uxui-design.{json,md}` deve
+> includere il campo `generated_by` valorizzato con il nome canonico dell'agente/skill
+> (ADR-020 §E, US-086). Questo campo consente al Check 4ac (EP-024) di verificare il
+> vincolo no-auto-eval.
+
 **Criterio di completamento**: il deliverable è stato passato a `ux-ui-review-protocol` via
 l'agente `ux-ui-reviewer` — **mai** auto-valutato dal designer.
 
@@ -263,9 +321,23 @@ Ogni deliverable Design segue lo schema verbatim (US-029 §Output standard, §4.
   "artifacts": [],
   "rationale": [],
   "assumptions": [],
-  "open_questions": []
+  "open_questions": [],
+  "design_rationale": null,
+  "generated_by": null
 }
 ```
+
+> `generated_by` (opzionale, backward-compat): nome canonico dell'agente o della skill
+> che ha prodotto questo deliverable (es. `"ui-designer"`, `"fe-dev (skill ux-ui-design-protocol)"`).
+> Valorizzare nello step di output (Step 6 — Handoff Review). Assenza → Check 4ac (EP-024)
+> emette `skipped` (nessun WARNING, nessun false positive).
+
+`design_rationale` è `null` a `design_intelligence.enabled: false`; valorizzato con lo schema
+completo (Sub-step B) a `design_intelligence.enabled: true`. Mai omettere il campo quando EP-019
+è attivo.
+
+`art_director_spec_path` è aggiunto come campo opzionale del deliverable quando EP-019 è attivo:
+`"art_director_spec_path": "code_quality/reports/<TSK-id>-art-director-spec.{json,md}"`.
 
 [^src: management/kanban/EP-008-ux-ui-review-design-capability/US-029-skill-ux-ui-design-protocol/US-029.md §Business Rules]
 

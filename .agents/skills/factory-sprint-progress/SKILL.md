@@ -1,6 +1,6 @@
 ---
 name: factory-sprint-progress
-description: "Segnale burndown del sprint corrente — TSK done/in-progress/todo, velocita', proiezione (EP-043 US-153, opt-in analytics.sprint_progress.enabled)"
+description: "Segnale burndown del sprint corrente — TSK done/in_progress/todo, velocita', proiezione (EP-043 US-153, opt-in analytics.sprint_progress.enabled)"
 ---
 
 Dalla radice del repository leggi AGENTS.md e .codex/FACTORY.md.

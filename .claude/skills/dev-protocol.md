@@ -7,6 +7,38 @@ description: Procedura per un dev-agent che consuma un TSK e produce codice in c
 Skill condivisa fra `be-dev`, `fe-dev`, `db-dev`, `qa-dev`. La specializzazione
 per layer vive nell'agente; questa skill è la spina dorsale comune.
 
+## Ciclo Develop — dove ti trovi
+
+```
+dev-protocol      sviluppo del TSK (Fase 0 → 5)            ← ingresso
+  ↓
+dev-handoff       entry in wiki/log.md, protocollo di chiusura
+  ↓
+vcs-handoff       commit del codice, gate umano VCS
+  ↓
+dispatch-policy   dispatch dell'orchestrator a valle (review, oracoli) ← uscita su /run
+```
+
+Ogni skill rimanda alla successiva. Se non sai a che punto sei, leggi l'intestazione della skill
+che stai eseguendo: in wave parallele saltare una fase e' il difetto tipico.
+
+## Preflight multi-utente — cooperative locking (EP-053)
+
+Prima della Fase 0, in contesti multi-utente, solo con la CLI `tools/session/active_sessions.py`
+(mai a mano: lo scrive in modo chirurgico e conserva i commenti):
+
+1. `gc` — rimuove le entry scadute; riporta le rimozioni in chat.
+2. `conflicts --domain <d>` — clash sullo stesso domain → **WARN** in chat, conferma prima di procedere.
+3. `claim --agent <a> --domain <d> --uuid "$(python3 tools/session/session_id.py --short)" --ttl 30`
+   (resolver canonico US-308: `CLAUDE_CODE_SESSION_ID` → scratchpad → uuid4 dichiarato; niente UUID ad-hoc).
+4. `release --domain <d> --uuid <id>` al termine (Fase 5 handoff finale).
+
+I claim sono advisory: `conflicts` e `claim` avvisano ed escono 0, nessun lock.
+Le entry `kind: session` (scritte da `/session-start`) non sono clash di dominio:
+segnalano solo che un'altra sessione e' aperta.
+
+In sessioni single-user questo preflight è no-op (nessun clash trovato = nessun output).
+
 ## Fase 0 — Gate preliminare + target resolution (v2.12 multi-repo)
 
 Prima di qualsiasi scrittura:
@@ -20,56 +52,31 @@ Prima di qualsiasi scrittura:
 3. **Leggi il TSK**: deve avere `layer: <tuo>`, `consumer: agent`, `status: todo`,
    dipendenze chiuse. Se manca anche solo un campo o un gate, **STOP** e
    segnala in chat (non procedere "in modalità best-effort").
+   Se il TSK ha `base_commit:` esegui anche il controllo di deriva (step 5 qui sotto); senza il
+   campo non cambia nulla.
+4. **Costi in token** (advisory): `dispatch-policy` §13 — `cost_alert.py check --gate`; con una
+   regola superata chiedi conferma prima di procedere (una volta per sessione e per alert).
+5. **Deriva dal `base_commit`** (solo se il frontmatter ha `base_commit:`): `git -C <code_path> diff
+   --name-only <base_commit>..HEAD -- <file target>`. File citati cambiati e estratti non
+   corrispondenti → `status: blocked` + handoff «deriva dal base_commit» (file, atteso, trovato), mai
+   improvvisare; SHA inesistente → dichiaralo e fermati. Procedura: leggi
+   `.claude/skills/references/dev-protocol/base-commit-deriva.md` — se il file manca, STOP e segnala.
 
-### Step 2-bis — Target resolution (v2.12 multi-repo, PATTERN §5 + §13)
+**Leggi obbligatoriamente** `.claude/skills/references/dev-protocol/fase-0-gate-steps.md`
+per la procedura completa di: Step 2-bis (target resolution multi-repo),
+Step 2-ter (branch alignment gate opt-in), Step 2-quater (ambiente di build pronto),
+Checkpoint analysis-only (loop-1),
+Gate bugfix (red-capable command) — se il file manca, STOP e segnala.
 
-Determina il `code_path` effettivo (`resolved_code_path`) e la `resolved_vcs` da usare:
+## Fase 0.bis — Impact Pre-Analysis (L3, opt-in, R.CI4)
 
-**Caso A — Legacy single-repo** (`code_path:` valorizzato, `code_paths: []` o assente):
-- `resolved_code_path = factory.config.yaml.code_path`
-- `resolved_vcs = factory.config.yaml.vcs` (top-level)
-- `resolved_target_name = "default"` (per logging)
-- Procedi.
+**Gate**: esegui solo se `code_intelligence.l3_impact.enabled: true`.
+Se disabled o chiave assente → **skip silenzioso**, procedi a Fase 1.
 
-**Caso B — Multi-repo** (`code_paths: [<entry>, ...]` non vuoto):
-
-1. Read TSK `target:` frontmatter.
-2. Se `target:` valorizzato:
-   - Cerca `entry = code_paths[name == target]`.
-   - Se non trovato → **ERROR** «TSK <id> ha `target: <X>` ma nessuna entry in `code_paths` con quel nome». STOP.
-   - Se trovato ma `<tuo-layer>` non in `entry.layers` → **ERROR** «TSK <id> ha layer <Y> e target <X>, ma entry <X> non lista <Y> in `layers`». STOP.
-   - `resolved_code_path = entry.path`; `resolved_vcs = entry.vcs`; `resolved_target_name = entry.name`. Procedi.
-3. Se `target:` assente:
-   - Filtra `candidates = [e for e in code_paths if <tuo-layer> in e.layers]`.
-   - Se `len(candidates) == 0` → **ERROR** di config «Nessuna entry in `code_paths` lista <tuo-layer>; routing.<layer>: agent richiede almeno una entry. Lint Check 4c violato». STOP.
-   - Se `len(candidates) == 1` → auto-derive: `entry = candidates[0]`. Procedi con `resolved_*` da quell'entry.
-   - Se `len(candidates) >= 2` → **ERROR** «TSK <id> layer <Y> ambiguo: ≥ 2 entry in `code_paths` listano <Y> (`<n1>`, `<n2>`, ...). Il TPM doveva valorizzare `target:`. Lint Check 4j violato». STOP. Mai indovinare.
-
-4. Verifica accessibilità di `resolved_code_path`:
-   - Esiste sul filesystem oppure è creabile (es. submodule path con `git submodule init` ancora da fare).
-   - Se non esiste e non creabile → **ERROR** «code_path <path> per target <name> non accessibile». STOP.
-
-5. Log a chat:
-   ```
-   Target resolved: <name> → <resolved_code_path> (vcs: <mode>)
-   ```
-
-Tutto il resto del protocollo (Fasi 1-5) usa `resolved_code_path` e `resolved_vcs` al
-posto del legacy `code_path` + `vcs`. La citazione codice nei dev-agent (§6) usa il
-prefisso appropriato in base a `resolved_vcs.mode`.
-
-### Step 2-ter — Branch alignment gate (opt-in, EP-034 v2.25, PATTERN §15 §Branch Awareness Layer)
-
-Gate **pre-dispatch** attivo **solo se** `resolved_vcs.branch_awareness.enabled: true` AND
-`dispatch_gate ≠ off`, e **solo** per `resolved_vcs.mode ∈ {submodule, sibling}`. Altrimenti
-no-op (R.B10) → salta a Fase 1. (Su `mode: monorepo` come questa factory è sempre no-op.)
-
-1. Calcola `expected_branch` via `branch-resolver` (R.B9).
-2. Stato reale read-only (R.B7): submodule non init → STOP `git submodule update --init`;
-   branch via `symbolic-ref` (fallisce = detached).
-3. Mismatch (detached o branch ≠ expected) → azione secondo `dispatch_gate`: `block` = STOP con
-   comando esatto; `warn` = WARNING + procede; `auto_align: propose` = propone `git checkout`
-   sotto gate umano (mai auto, R.B8).
+**Leggi obbligatoriamente** `.claude/skills/references/dev-protocol/fase-0bis-impact-analysis.md`
+prima di eseguire questa fase — se il file manca, STOP e segnala.
+Contiene: prerequisiti, esecuzione graphify, output atteso, livelli blast_radius,
+scope extension check.
 
 ## Fase 1 — Preparazione contesto
 
@@ -82,8 +89,20 @@ no-op (R.B10) → salta a Fase 1. (Su `mode: monorepo` come questa factory è se
 
 ## Fase 2 — Handoff iniziale
 
-1. Edit del TSK: `status: in-progress`, aggiungi `updated: YYYY-MM-DD HH:MM`.
-2. Non toccare il corpo del TSK.
+1. Edit del TSK: `status: in-progress`, `started_at: YYYY-MM-DD` (data del lavoro, obbligatoria: Check 4be), aggiungi `updated: YYYY-MM-DD HH:MM`.
+2. **[Analytics — step obbligatorio]** Subito dopo l'edit, emetti l'evento con `<stato>` = `started`, se
+   `analytics.measurement.enabled: true` AND `dogfooding.enabled: true`
+   (il tool fa early-return silenzioso se i flag sono `false` — no-op sicuro):
+   ```bash
+   # [analytics] record TSK <stato>: started qui, finished in Fase 5
+   _TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+   _REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo '.')"
+   python3 "$_REPO_ROOT/tools/analytics/record-event.py" \
+     --event "{\"task_id\":\"<TSK-NNN-slug>\",\"project_id\":\"<project.name>\",\"actor_type\":\"agent\",\"actor_id\":\"<agent-slug>\",\"task_type\":\"<layer>\",\"state\":\"<stato>\",\"ts\":\"$_TS\",\"tokens\":{\"input\":0,\"output\":0,\"cache_read\":0,\"cache_write\":0},\"model\":\"claude-sonnet-4-6\",\"tool_calls\":[]}" \
+     2>/dev/null || true
+   # Se il comando fallisce (exit non-zero), prosegui comunque (fail-open, ADR-039 §D).
+   ```
+3. Non toccare il corpo del TSK.
 
 ## Fase 3 — Implementazione
 
@@ -93,7 +112,12 @@ no-op (R.B10) → salta a Fase 1. (Su `mode: monorepo` come questa factory è se
    - Standards verbatim citati nei raw (PATTERN §11)
 2. Atomicità: tutto il cambiamento per **un singolo TSK** deve essere
    coerente (un commit logico, anche se il VCS lo separa in più commit).
-3. Se durante l'implementazione scopri che il TSK è **sotto-specificato**:
+3. **Pratiche di ingegneria** (solo con `engineering_practices.enabled: true`). Con
+   `test_seams_status: confermati` segui `.claude/skills/pocock-tdd.md` (per seam: test rosso,
+   codice minimo, verde); altrimenti non inventare seam: «seam non concordati» nell'handoff.
+   Bug con causa ignota: `.claude/skills/pocock-diagnosing-bugs.md`; da sub-agente ti fermi al
+   gate prima della correzione e restituisci riproduzione, esito e ipotesi.
+4. Se durante l'implementazione scopri che il TSK è **sotto-specificato**:
    - Gap di knowledge base → append `wiki/gaps.md` (vedi `wiki-gap-protocol`)
    - Decisione architetturale mancante → STOP e segnala in chat (`tpm` o
      `lead-architect` la prenderanno; non improvvisare design)
@@ -108,154 +132,86 @@ Verifica la DoD del TSK punto per punto:
 - [ ] (Se applicabile) Test integrazione passano
 - [ ] Documentazione inline minima (docstring, README locale solo se richiesto)
 - [ ] Niente file fuori scope toccati
+- [ ] (`engineering_practices.enabled`, seam confermati) per ogni seam, nell'handoff, comando ed esito rosso prima e verde dopo
+- [ ] (`engineering_practices.enabled`, TSK di correzione) `regression_test:` valorizzato nel frontmatter
 
 Se anche un solo punto fallisce e non puoi risolverlo nel TSK corrente:
-- Rollback delle modifiche già fatte (preferibile) o segnala chiaramente in chat
-  lo stato parziale.
+- Rollback delle modifiche già fatte (preferibile) o segnala chiaramente in chat lo stato parziale.
 - Edit `status: in-progress` (NON `done`), e descrivi il blocker in chat.
 
-## Fase 4-bis — Visual Verification (opt-in `fe_correctness`)
+## Fase 4-bis — Visual Verification (trigger, opt-in fe_correctness)
 
-Sub-step di Develop FE, **dopo la Fase 4** (build/typecheck verde) e **prima della Fase 5**
-(handoff a `done`). Ordering `develop → visual-oracle → review` (PATTERN §3).
+**Condizione (AND)**: `TSK.layer == 'fe'` AND `fe_correctness.enabled: true`.
 
-**Trigger (AND)**: `TSK.layer == 'fe'` **AND** `factory.config.yaml.fe_correctness.enabled == true`.
+**No-op esplicito**: `layer != fe` OR `fe_correctness.enabled: false` → skip diretto a Fase 5.
+Comportamento identico a v2.16 su factory senza opt-in.
 
-**No-op esplicito** (backward compat): a flag spento **oppure** `TSK.layer != 'fe'`, la Fase
-4-bis è no-op — il TSK passa diretto da Fase 4 a Fase 5 (`visual_status` assente/`pending`).
-Comportamento identico a v2.16.
+**Fail-loud**: trigger soddisfatto ma skill `visual-oracle-protocol` assente →
+ERROR «`fe_correctness.enabled: true` ma skill `visual-oracle-protocol` assente; impossibile eseguire la Fase 4-bis». STOP.
+Mai degradare silenziosamente a no-op quando il flag è attivo.
 
-**Fail-loud**: se il trigger è soddisfatto ma la skill `visual-oracle-protocol` **non è
-presente** nell'adapter → **ERROR** «`fe_correctness.enabled: true` ma skill
-`visual-oracle-protocol` assente; impossibile eseguire la Fase 4-bis». STOP. Mai degradare
-silenziosamente a no-op con flag attivo.
+**Procedura completa, esiti e loop bounded**:
+Leggi `.claude/skills/references/dev-protocol/fase4-bis-visual-verification.md`
+(esiti: `pass` → Fase 5; `conditional` → loop fe-dev bounded `fe_correctness.max_iterations`; `reject` → gate umano).
 
-**Azione**: invoca `visual-oracle-protocol` (skill) come sub-procedura passando `TSK-id` +
-`resolved_code_path`. La skill produce `{verdict, defects}` (critic = stesso `fe-dev` in
-passata multimodale).
+## Fase 4-ter — UX/UI Review (trigger, opt-in ux_ui)
 
-**Esiti** (analoghi a CQRL):
+**Condizione (AND)**: `TSK.layer == 'fe'` AND `ux_ui.enabled: true`.
+**Pre-condizione**: `visual_status` non-pending (Fase 4-bis conclusa); se `visual_status: reject` → SKIP.
 
-```
-verdict: pass        → visual_status: pass; TSK → status: done (→ Fase 5).
-verdict: conditional → loop fe-dev (bounded fe_correctness.max_iterations, default 3);
-                       i defects sono l'input handoff dell'iterazione successiva;
-                       TSK resta in-progress fino a pass o esaurimento bound.
-verdict: reject      → visual_status: reject; TSK resta in-progress; gate umano.
-```
+**No-op esplicito**: `layer != fe` OR `ux_ui.enabled: false` → skip diretto a Fase 5.
+Comportamento identico a v2.17 su factory senza opt-in.
 
-Esaurito il bound senza `pass`, l'esito degrada a gate umano (non `done`). Il `reject` blocca
-la review a valle (precondition Fase 0 di `code-review-protocol`).
+**Fail-loud**: trigger soddisfatto ma né skill `ux-ui-review-protocol` né agente `ux-ui-reviewer` presenti →
+ERROR «`ux_ui.enabled: true` ma nessun esecutore ux-ui-review disponibile». STOP.
 
-## Fase 4-ter — UX/UI Review (opt-in ux_ui, v2.18, ADR-019)
+**Procedura completa, esiti e loop bounded**:
+Leggi `.claude/skills/references/dev-protocol/fase4-ter-ux-ui-review.md`
+(esiti: `pass` → Fase 5; `conditional` → loop fe-dev bounded `ux_ui.max_iterations`; `reject` → gate umano; `visual_status: reject` → SKIP).
 
-Sub-step di Develop FE, posizionato **dopo la Fase 4-bis** (Visual Verification) e
-**prima della Fase 5** (handoff a `done`). Formalizza il Punto 1 di ADR-019
-(ordering `develop → visual-oracle → ux-ui-review → code-review`), estensione naturale
-e additiva della Fase 4-bis (ADR-013). Analogia stretta con la Fase 4-bis Visual
-Verification — stessa forma, stesso pattern evaluator-optimizer.
+## Fase 4-quater — Trigger CQRL di default (opt-in, `code_quality.trigger_default`)
 
-**Trigger (condizione AND)**:
-- `TSK.layer == 'fe'` **AND** `factory.config.yaml.ux_ui.enabled == true`.
-
-**No-op esplicito** (backward compat):
-- A flag spento (`ux_ui.enabled: false`, default) **oppure** `TSK.layer != 'fe'`,
-  la Fase 4-ter è **no-op**: il TSK passa direttamente dalla Fase 4-bis alla Fase 5,
-  con `ux_ui_status` assente o `pending`. **Comportamento identico a v2.17.** Una factory
-  che non opta-in non vede alcuna differenza nella pipeline FE (ADR-019 §Rationale 4).
-
-**Pre-condizione** (composizione con Fase 4-bis, ADR-019 §Punto 3 §Composizione):
-- `visual_status` deve essere **non-pending** nel TSK: la Fase 4-bis deve aver concluso
-  (`pass`, `conditional` o `reject`) se `fe_correctness.enabled: true`. Se
-  `fe_correctness.enabled: false`, la pre-condizione **non è applicabile** (no visual
-  oracle nella pipeline) e la Fase 4-ter parte immediatamente dopo la Fase 4.
-- Se `visual_status: reject` → la Fase 4-ter è **SKIPPED** (no point reviewing un
-  rendering rotto): il TSK resta `in-progress` con gate umano sul visual oracle. Mai
-  procedere a review UX su rendering non validato.
-- Se `visual_status: conditional` → la Fase 4-ter **può** partire in parallel al loop
-  visual oracle (ottimizzazione ADR-019 §Rationale 7): la ux-ui-review prepara findings
-  sul rendering corrente mentre il fe-dev applica i fix visual, riducendo round-trip.
-
-**Fail-loud**:
-- Se il trigger è soddisfatto (`layer: fe` + `ux_ui.enabled: true`) ma né la skill
-  `ux-ui-review-protocol` né l'agente `ux-ui-reviewer` (se `ux_ui.agents.reviewer: true`)
-  sono presenti nell'adapter → **ERROR** «`ux_ui.enabled: true` ma nessun esecutore
-  ux-ui-review disponibile (skill `ux-ui-review-protocol` assente e agente
-  `ux-ui-reviewer` non gating); impossibile eseguire la Fase 4-ter». STOP.
-  Mai degradare silenziosamente a no-op quando il flag è attivo.
-
-**Azione**:
-1. Invoca `ux-ui-reviewer` (agente, se `ux_ui.agents.reviewer: true`) **oppure** la skill
-   `ux-ui-review-protocol` (US-028) via agente attivo nella topologia (fallback),
-   passando il `TSK-id` e il `resolved_code_path` (da Fase 0 step 2-bis). La separazione
-   designer ↔ reviewer è enforced (mai auto-valutazione, US-030).
-2. Produce report side-channel in
-   `code_quality/reports/<TSK-id>-uxui-review-iter-<N>.{json,md}` (slug `uxui-review`
-   distingue da `visual`/`a11y`/CQRL, ADR-019 §Schema dati).
-3. Aggiorna frontmatter TSK: `ux_ui_status: pending|pass|conditional|reject` +
-   `ux_ui_report: <path>` (single-writer = reviewer, US-032 §Frontmatter).
-
-**Esiti** (gestiti analogamente a Fase 4-bis e a CQRL, PATTERN §19):
-
-```
-verdict: pass        → ux_ui_status: pass; TSK transita a status: done (→ Fase 5).
-verdict: conditional → loop fe-dev (bounded ux_ui.max_iterations, default 3);
-                       i findings con rubric_ref sono l'input handoff dell'iterazione
-                       successiva; il TSK resta in-progress fino a pass o esaurimento bound.
-verdict: reject      → ux_ui_status: reject; TSK resta in-progress; gate umano
-                       (difetto strutturale UX non risolvibile in 1-3 iter; coerente con
-                       CQRL §19 reject → gate umano e con Fase 4-bis, non auto-loop).
-```
-
-- **Loop `conditional`**: bounded da `ux_ui.max_iterations` (default `3`, analogo a
-  `fe_correctness.max_iterations` della Fase 4-bis e a `code_quality.max_iterations` /
-  R.Q4 di CQRL). A ogni iterazione la lista findings (ciascuno con `rubric_ref`,
-  invariante anti-soggettività) è passata come handoff a `fe-dev`, che ri-implementa e
-  ri-sottopone alla ux-ui-review. Esaurito il bound senza `pass`, l'esito degrada a gate
-  umano (non `done`).
-- **`reject`**: il TSK **non** transita a `done`; resta `in-progress` con
-  `ux_ui_status: reject`. Diversamente dal `visual_status: reject` (che blocca a valle la
-  review codice, Fase 0 di `code-review-protocol`), il `ux_ui_status` non blocca il
-  code-review (precondition solo informativa, ADR-019 §Punto 2).
-
-**Input**: TSK FE con `visual_status` non-pending (output Fase 4-bis se
-`fe_correctness.enabled: true`; altrimenti output Fase 4 diretto);
-`factory.config.yaml.ux_ui`.
-**Output**: `ux_ui_status: pass` (→ Fase 5) | loop fe-dev (`conditional`) |
-`ux_ui_status: reject` + gate umano | SKIPPED se `visual_status: reject`.
-**Criterio**: `verdict == pass` → procedi a Fase 5; altrimenti loop bounded o STOP per gate umano.
-
-[^src: design_&_architecture/decisions/ADR-019.md §Punto 1 — dev-protocol Fase 4-ter (flusso verbatim)]
-[^src: design_&_architecture/decisions/ADR-019.md §Punto 3 §Composizione — visual_status non-pending, reject → SKIPPED]
-[^src: management/kanban/EP-008-ux-ui-review-design-capability/US-032-integrazione-visual-oracle-cqrl-scheduler/US-032.md §Estensione dev-protocol]
+**Condizione (AND)**: `code_quality.trigger_default.enabled: true` AND `TSK.layer` e
+`TSK.consumer` nelle liste del blocco. Il dev-agent imposta `review_status: pending` (mai sopra
+`passed`/`rejected`) e non invoca il code-reviewer: lo dispatcha l'orchestrator (`dispatch-policy`
+§12). Blocco assente o spento → nulla. Ruleset assente → WARNING, non STOP.
+Procedura: leggi `.claude/skills/references/dev-protocol/fase4-quater-cqrl-trigger.md`.
 
 ## Fase 5 — Handoff finale (Develop completato)
 
-1. Edit del TSK: `status: done`, `updated: YYYY-MM-DD HH:MM`.
-2. Invoca `dev-handoff` (skill) per scrivere l'entry su `wiki/log.md`.
-3. **Invoca `vcs-handoff`** (skill, v2.8 esteso multi-repo v2.12) passando
+1. **[Analytics — step obbligatorio]** Emetti l'evento con il comando della Fase 2 e
+   `<stato>` = `finished`, PRIMA di editare `status: done` (stesso fail-open).
+2. Edit del TSK: `status: done`, `closed_at: YYYY-MM-DD` (data del lavoro, Check 4be), `updated: YYYY-MM-DD HH:MM`.
+3. Invoca `dev-handoff` (skill) per scrivere l'entry su `wiki/log.md`.
+4. **Invoca `vcs-handoff`** (skill, v2.8 esteso multi-repo v2.12) passando
    `resolved_vcs` + `resolved_target_name` (da Fase 0 step 2-bis). La skill coordina
-   i commit per la topologia VCS del **target risolto**, non per la factory globale:
-   - `monorepo` → propone commit nel factory repo (path = `resolved_code_path` sotto factory root).
-   - `submodule` → propone commit nel submodule referenziato da `resolved_vcs.submodule_path`, poi bump del ref nel factory.
-   - `sibling` → propone commit nel repo esterno (`resolved_code_path`) + avviso PR.
-   - `external` → solo log, nessuna operazione VCS.
-   - `none` → STOP (incoerenza: develop su mode `none` non dovrebbe accadere).
+   i commit per il `vcs.mode` del **target risolto** (monorepo, submodule, sibling, external),
+   non per la factory globale; con mode `none` → STOP (incoerenza).
 
-   In multi-repo, **ogni vcs-handoff è per-target**: mai operazioni coordinate
-   cross-target automaticamente. Se un TSK richiede modifiche cross-repo, si scompone
-   in N TSK con target distinti (responsabilità del TPM).
-
-   Gate umano obbligatorio per ogni `git commit` (vedi PATTERN §7 r.14).
+   In multi-repo, **ogni vcs-handoff è per-target**: mai operazioni coordinate cross-target
+   automaticamente. Se un TSK richiede modifiche cross-repo, si scompone in N TSK con target
+   distinti (responsabilità del TPM). Gate umano obbligatorio per ogni `git commit` (PATTERN §7 r.14).
 
 ## Vincoli inviolabili
 
 - **Mai editare il corpo del TSK** (solo `status:` e `updated:`).
 - **Mai scrivere su `wiki/**`** se non append a `wiki/log.md` e `wiki/gaps.md`.
 - **Mai scrivere su `design_&_architecture/`** (è proprietà di Arch).
-- **Mai scrivere su `management/kanban/**`** fuori dal proprio TSK (la
-  generazione TSK è proprietà del TPM).
+- **Mai scrivere su `management/kanban/**`** fuori dal proprio TSK (la generazione TSK è proprietà del TPM).
 - **Mai inventare endpoint, tabelle, classi** non specificati nel design.
-- **Standards verbatim** (PATTERN §11): se SAML/OIDC/FHIR citati, implementa
-  esattamente quelli.
+- **Standards verbatim** (PATTERN §11): se SAML/OIDC/FHIR citati, implementa esattamente quelli.
 - **Stop se code_path non è valorizzato.** Mai scrivere "a indovinare" in `./src/`.
+- **§ai_policy** (`code_path` con `ai_attribution_policy.suppress_ai_traces: true`, PATTERN
+  §23.9): nessuna traccia AI nel lavoro. Niente `Co-Authored-By` ne' firme nei commit, che
+  passano dal `commit_tool` (default `tools/vcs/sm-commit.sh`); mai `git commit --no-verify`.
+  Gli hook vedono i messaggi di commit, non i **commenti nel codice**: un commento che cita AI o
+  un tool di generazione lo puo' evitare solo chi scrive, e nessun controllo successivo lo trova.
+
+## Analytics Instrumentation (opt-in v2.19+)
+
+**Gate**: `analytics.measurement.enabled: true` AND `dogfooding.enabled: true`.
+Punti 1-2 (started/finished): comandi inline in Fase 2 e Fase 5.
+
+Leggi obbligatoriamente `.claude/skills/references/dev-protocol/analytics-payloads.md`
+per: documentazione Punti 3-4 (blocked/aborted), payloads, regola fail-open —
+se il file manca, procedi comunque (analytics non è bloccante).

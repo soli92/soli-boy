@@ -195,6 +195,79 @@ Indipendentemente dal verdict, **al primo run di code-review-protocol del luned�
   deve sempre produrre un verdict in `{pass, conditional, reject}`. Se manca,
   forza `reject` con marker `verdict_missing: true` e log incident.
 
+## QA Failure Routing (EP-029, v2.22)
+
+Dominio aggiuntivo e separato dalla logica CQRL esistente. Non modifica il routing
+post-review per TSK non-QA. Backward compat totale: logica CQRL invariata.
+
+### Gate di attivazione
+
+La logica QA Failure Routing si attiva **solo se entrambe le condizioni sono vere**:
+
+1. `routing.qa == agent` in `factory.config.yaml`
+2. `qa_layer.failure_taxonomy.enabled: true` in `factory.config.yaml` (default `false`, opt-in R.P3)
+
+Se anche solo una condizione è falsa → **no-op totale**, comportamento v2.21 invariato.
+
+### Trigger
+
+TSK con **tutte** le seguenti proprietà:
+
+- `layer: qa`
+- `status: failed`
+- `failure_classification:` valorizzato nel frontmatter (vedi PATTERN §5, EP-029)
+
+### Idempotenza
+
+Prima di emettere il dispatch, verifica il campo `assigned_to:` nel frontmatter TSK.
+Se già valorizzato (TSK già assegnato in precedenza) → **skip del dispatch, nessun
+re-routing**. Nessun record JSONL emesso per questa path.
+
+### Tabella dispatch (5 categorie)
+
+| `failure_classification` | Agente destinatario | Condizioni / note |
+|---|---|---|
+| `APPLICATION_BUG` | `be-dev` | se il TSK ha `tag: be` (e non `tag: fe`) |
+| `APPLICATION_BUG` | `fe-dev` | se il TSK ha `tag: fe` (e non `tag: be`) |
+| `APPLICATION_BUG` | human gate | tag assenti, entrambi presenti, o ambiguità — candidati: `[be-dev, fe-dev]` |
+| `SSR_BUG` | `fe-dev` | con context aggiuntivo `"ssr"` nel pacchetto di handoff |
+| `TEST_BUG` | `qa-dev` | routing invariato rispetto al default v2.21 |
+| `INFRASTRUCTURE` | human gate | nota obbligatoria: "infrastruttura instabile, non dispatch automatico" |
+| `FLAKY` | quarantena EP-027 | solo se `qa_layer.flakiness_detection.enabled: true` |
+| `FLAKY` | human gate | se `qa_layer.flakiness_detection.enabled: false` o assente |
+
+### Logica di dispatch APPLICATION_BUG
+
+Per `APPLICATION_BUG`, il layer target si determina dai tag del TSK:
+
+1. `tag: be` presente **e** `tag: fe` assente → dispatch a `be-dev`
+2. `tag: fe` presente **e** `tag: be` assente → dispatch a `fe-dev`
+3. Entrambi presenti, nessuno dei due, o tag assenti → **human gate** con lista
+   candidati `[be-dev, fe-dev]` e nota: "layer target ambiguo, classificazione
+   manuale richiesta"
+
+### Caso fallback (assenza failure_classification)
+
+```
+failure_classification assente → dispatch a qa-dev (default invariato v2.21)
+                                  nessun record JSONL emesso per questa path
+                                  (backward compat totale)
+```
+
+### Audit su analytics/events/qa-events.jsonl
+
+Ogni azione di routing (inclusi human gate) produce un record JSONL append-only.
+Il file viene creato se assente (mkdir -p semantico, append-safe).
+
+```jsonl
+{"type":"routing_decision","tsk_id":"TSK-NNN","failure_classification":"APPLICATION_BUG","dispatched_to":"be-dev","timestamp":"2026-06-25T00:00:00Z"}
+```
+
+Campi obbligatori: `type`, `tsk_id`, `failure_classification`, `dispatched_to`, `timestamp`.
+Il campo `dispatched_to` vale `"human_gate"` quando il routing è escalation umana.
+Rotation mensile, coerente con `analytics.measurement.store: jsonl` in `factory.config.yaml`.
+Nessun record emesso sulla path fallback (assenza `failure_classification:`).
+
 ## Non in scope per questa skill
 
 - **Eseguire il dev-agent**: il router prepara il `task_package` e lo restituisce.

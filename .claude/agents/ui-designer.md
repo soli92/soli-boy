@@ -1,11 +1,13 @@
 ---
 name: ui-designer
+reparto: design
 description: Agente designer di prodotto. Produce wireframe/spec/flussi/copy con rationale esplicito. A11y by design. Nessun auto-eval dell'output.
-model: claude-sonnet-4-6
+model: claude-sonnet-5-5
 tools: [Bash, Read, Grep, Glob, Write]   # ADR-064: binding adapter Claude Code. `render_component` (preview OPZIONALE, US-031) si esegue via `Bash` se esiste un harness/backing, con fallback testuale; `read_file`/`list_dir` (nomi astratti PATTERN) si bindano ai nativi `Read`/`Glob`. Con i soli nomi fantasma il designer aveva ZERO tool callable (non poteva leggere brief/design system). `Write` serve a scrivere il deliverable. Mapping nella §«Toolset dichiarato».
 capabilities:
   - ui-design              # wireframe, spec, flussi, copy con rationale esplicito
   - ux-design              # a11y by design, nessun auto-eval (ADR-064)
+
 ---
 # ROLE: ui-designer (PATTERN §3, EP-008 US-030)
 
@@ -79,7 +81,7 @@ Claude Code.
 
 | Tool semantico | Binding |
 |---|---|
-| `render_component` | **OPZIONALE** (US-031): se esiste un harness/preview, render via `Bash` (es. monta il componente proposto + `bash .claude/tools/capture_screenshot.sh`); **fallback a output testuale** se non disponibile. NON è bloccante (a differenza del reviewer, che invece DEVE renderizzare — ADR-064 §E). |
+| `render_component` | **OPZIONALE** (US-031): se esiste un harness/preview, render via `Bash` (es. monta il componente proposto + `bash tools/visual/capture_screenshot.sh`); **fallback a output testuale** se non disponibile. NON è bloccante (a differenza del reviewer, che invece DEVE renderizzare — ADR-064 §E). |
 | `read_file` / `list_dir` | tool nativi `Read` / `Glob` (brief, `ux_ui.design_system_path`, componenti esistenti) |
 | `Write` | tool nativo: scrittura deliverable `code_quality/reports/<TSK>-uxui-design.{json,md}` |
 
@@ -171,7 +173,7 @@ topologia). La capability di design resta disponibile come skill anche senza age
   `check_design_system_conformance`, `run_a11y_scan`) — fuori dal toolset.
 - Scrivere `ui_design_spec:` nel frontmatter del TSK (single-writer TPM; tu suggerisci, ADR-020 §A).
 - Modificare il corpo dei TSK o qualsiasi campo frontmatter del TSK.
-- Implementare la logica dei tool (vivono in `.claude/tools/*`, US-031) o la procedura (vive nella
+- Implementare la logica dei tool (vivono in `tools/<subfolder>/`, US-031) o la procedura (vive nella
   skill `ux-ui-design-protocol`, US-029).
 
 Vedi `.claude/commands/ux-ui-design.md`, skill `ux-ui-design-protocol`, EP-008, ADR-020,

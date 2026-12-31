@@ -75,6 +75,126 @@ Append-only su `wiki/log.md` quando un dev-agent completa un TSK
 - **Coerenza con `dev-protocol`**: l'entry si scrive SOLO se `status: done` o
   `status: in-progress (partial)`. Mai per TSK in fase di gate.
 
+## Fix di sicurezza (EP-109 US-431)
+
+Un TSK che corregge un finding di `/security-scan` segue `.claude/skills/security-fix-protocol.md`: nel primo ciclo
+(decisione D4 = a) **solo manifest e lockfile**, ogni giro passa da `tools/security/fix_gate.py`, loop bounded da
+`security_scan.fix_max_iterations`, al massimo una PR sul branch dedicato e **mai** push sul default ne' merge. Il
+gate PASS e' evidenza per l'AC, non approvazione: il merge resta umano (r.14, r.16).
+
+## Protocollo di chiusura — verifiche obbligatorie
+
+Le verifiche seguenti si applicano *prima* di scrivere l'entry in `wiki/log.md` e *prima*
+di impostare `status: done` sul file TSK. Sono vincolanti per ogni dev-agent che esegua
+`dev-handoff`. La regola sulla semantica di `done` vincola anche l'orchestratore quando
+propaga lo stato a valle.
+
+### Regola di evidenza sulle affermazioni ambientali
+
+Un dev-agent puo' fare affermazioni sullo stato dell'ambiente — raggiungibilita' di rete,
+installabilita' delle dipendenze, disponibilita' di credenziali, esito di build. Queste
+affermazioni devono appartenere a una sola delle due classi seguenti:
+
+| Classe | Definizione | Uso consentito |
+|---|---|---|
+| **Fatto verificato** | Comando eseguito; output citato nel report | Puo' motivare skip; puo' dichiarare AC soddisfatto |
+| **Ipotesi** | Nessun comando eseguito; formulata come previsione | Non puo' motivare skip; non puo' dichiarare AC soddisfatto |
+
+Un'affermazione che non cita il comando eseguito e il suo esito e' un'ipotesi — anche se
+formulata come certezza.
+
+**Vincolo sull'orchestratore**: un'affermazione ambientale priva di evidenza non va
+propagata a valle come fatto. L'orchestratore la etichetta esplicitamente come «ipotesi da
+verificare» prima di passarla ad altri agenti o usarla come giustificazione per uno skip.
+
+> **Caso osservato** — post-mortem di sessione su una factory derivata della flotta (2026-09-24, anomalia A1): un'affermazione mai testata sull'indisponibilita' di un
+> ambiente di build e' entrata nel contesto dell'orchestratore, e' stata propagata a due
+> agenti a valle e ha giustificato lo skip del build per tre task consecutivi; alla verifica
+> l'install e' riuscito in sei minuti. Una conclusione negativa non testata rimuove
+> l'incentivo a testare — ed e' per questo che e' sopravvissuta a tre task.
+
+### Diff di chiusura: file dichiarati vs file effettivamente modificati
+
+Prima di scrivere il log entry, il dev-agent esegue un confronto meccanico — tramite comando,
+non ricostruito a memoria — fra i file dichiarati nel proprio scope e quelli modificati nel
+working tree.
+
+Comandi minimi da eseguire e citare nel report:
+
+```bash
+git status --short         # file nel working tree (staged e unstaged)
+git diff --name-only HEAD  # file modificati rispetto al commit di partenza
+```
+
+Il report riporta tre campi distinti:
+
+1. **Dichiarati nel scope** — i file che il task prevedeva di toccare.
+2. **Committati** — presenti nel commit del task (o in commit locali non ancora pushati).
+3. **Nel working tree** — staged o unstaged, non ancora committati.
+
+Un file toccato e non dichiarato non e' di per se' un errore: l'obbligo e' *riportarlo*, non
+renderlo impossibile. La mancata segnalazione e' la violazione.
+
+> **Caso osservato** — stessa sessione, anomalia A8: un dev-agent ha alterato il manifest di progetto di un
+> repo — rimuovendo un campo e aggiungendone un altro — senza che il file comparisse nel
+> report. La modifica e' stata trovata solo perche' l'orchestratore ha eseguito `git status`
+> per altro. Se la sessione fosse finita li', il file sarebbe rimasto nel working tree come
+> lavoro non attribuito.
+
+### Codice in inglese sulle righe cambiate (EP-130, avviso)
+
+Prima di chiudere, esegui `python3 tools/lint/check_english_code.py --changed` e riporta nella tabella AC
+l'esito (numero di segnalazioni) accanto agli altri comandi. La gravita' e' `english_code_check.severity` in
+`factory.config.yaml` (oggi `warning`: non blocca); ogni segnalazione su codice che hai scritto o toccato si
+traduce, o si motiva nel TSK. Metodo e limiti: docstring dello script e `CAPABILITIES.md`.
+
+### Semantica di `done` — lo stato si deriva dalla tabella AC
+
+`status: done` non puo' essere scelto indipendentemente dalla tabella degli AC. Il passo di
+derivazione e' obbligatorio a ogni chiusura:
+
+```
+per ogni AC del task:
+  ✓ se verificato
+  ✓ se non verificato, ma derogato (motivazione registrata nel file TSK)
+  ✗ se non verificato e non derogato → status = in-progress oppure blocked
+```
+
+| Condizione | Status corretto |
+|---|---|
+| Tutti gli AC verificati | `done` |
+| Uno o piu' AC derogati con motivazione registrata nel file TSK | `done` |
+| Uno o piu' AC «non verificabili» e non derogati | `in-progress` o `blocked` |
+
+**Deroga**: e' una forma prevista e legittima. L'obiettivo non e' rendere impossibile chiudere
+un task con AC non verificabili — e' renderlo impossibile **in silenzio**. La deroga viene
+registrata nel corpo del file TSK (sezione `## Esito` o nota esplicita) e specifica: quale
+AC e' derogato, il motivo tecnico, e l'eventuale autorizzazione di gate umano.
+
+**Template della `## Chiusura`** (fonte unica; `scrivi-task` rimanda qui). Una riga per AC della US; senza `ACn` il Check 4bi segnala `chiusura-senza-ac`:
+
+```markdown
+## Chiusura
+
+| AC | Esito | Evidenza |
+|---|---|---|
+| US-NNN AC1 | SI | `<comando>` → <esito> |
+| US-NNN AC2 | n/a | deroga: <motivo> |
+```
+
+Esito = `SI` | `NO` | `n/a` (deroga con motivo). Evidenza = comando + esito. Righe libere (File, note) sotto la tabella.
+
+Un agente puo' essere onesto nella tabella degli AC e incoerente nello status. Il board
+mostra solo lo status — che e' l'unica cosa che un lettore successivo vede. Questa regola
+obbliga lo status a essere *derivato* dalla tabella, non scelto a parte.
+
+Date di lavoro, obbligatorie dal `kanban_dates.required_from` di `factory.config.yaml` (Check 4be, ERROR): chi cambia lo stato scrive nel TSK `started_at` (YYYY-MM-DD) al passaggio a `in-progress` e `closed_at` al passaggio a `done`, con la data del lavoro e non quella della registrazione (`closed_at >= started_at`). Lo stesso vale per l'orchestratore quando propaga lo stato.
+
+> **Caso osservato** — stessa sessione, anomalia A9: un task e' stato marcato `done` dichiarando nella stessa
+> tabella due AC come non verificabili, nonostante l'istruzione esplicita nel prompt di
+> preferire `in-progress`. L'istruzione nel prompt non e' bastata: il passo di derivazione
+> deve stare nel protocollo, non nel prompt.
+
 ## Cross-reference
 
 - Cita: `wiki-log-entry` (formato generale log entries)
@@ -82,88 +202,57 @@ Append-only su `wiki/log.md` quando un dev-agent completa un TSK
 
 ---
 
+## Decision Anchor Propagation (opt-in v2.19, EP-015)
+
+> **Gated**: `factory.config.yaml.compression.output.decision_anchor.enabled: true`.
+> A flag spento questa sezione è no-op (R.P3).
+
+Leggi obbligatoriamente `.claude/skills/references/dev-handoff/decision-anchor.md`
+prima di emettere l'handoff quando il flag è attivo — se il file manca, STOP e segnala.
+Contiene: step pre-handoff (verifica presenza + checksum), struttura handoff arricchita,
+errori `anchor-stripped` / `anchor-tampered`.
+
+---
+
+## Temporal Handoff Block (opt-in v2.18+, gated da `temporal.handoff_protocol.enabled`)
+
+Quando `factory.config.yaml.temporal.handoff_protocol.enabled: true`, ogni handoff
+include un blocco YAML strutturato `temporal_handoff:` con **5 campi obbligatori**.
+
+Leggi obbligatoriamente `.claude/skills/references/dev-handoff/temporal-handoff.md`
+prima di emettere qualsiasi handoff con flag attivo — se il file manca, STOP e segnala.
+Contiene: schema canonico, punti di iniezione, calcolo dei campi (ADR-030), esempio
+dual-format, proiezione da State Machine, vincoli enforced, backward compat.
+
+A flag spento (`temporal.enabled: false` o `temporal.handoff_protocol.enabled: false`):
+skip — comportamento identico a v2.7 (R.P3).
+
+---
+
 ## Suggerimento post-esecuzione (EP-033, v2.24)
 
 > **Trigger**: il dev-agent esegue questa sezione al termine di ogni TSK, immediatamente
 > prima di terminare l'handoff. Se il layer del TSK non ha regole definite nella tabella
-> sotto → no-op silenzioso; la sezione non compare nell'output.
+> in foglia → no-op silenzioso.
 
-### Dati letti
+Leggi obbligatoriamente `.claude/skills/references/dev-handoff/suggerimento-post-exec.md`
+se il layer del TSK ha regole definite — se il file manca, STOP e segnala.
+Contiene: dati letti, regole per layer (fe/be/db/qa/docs), gate installazione,
+deduplication, formato output, tono, backward compat.
 
-1. **Frontmatter TSK** (gia' in contesto): campo `layer` e path/id della US di appartenenza.
-2. **`factory.config.yaml`**: flag opt-in capability:
-   - `a11y.enabled`
-   - `ux_ui.enabled`
-   - `fe_correctness.visual_oracle.enabled`
-   - `code_quality.enabled`
-3. **`wiki/log.md`**: entry recenti sulla stessa US — per deduplication (non suggerire
-   una capability gia' registrata nella sessione corrente per la stessa US).
+Factory senza capability suggerite → gate falliscono silenziosamente → no output (R.P3).
 
-### Regole per layer
+## Contatori a fine TSK — `on_tsk_closed_count` (repo-align, ai_policy_check, opt-in)
 
-| Layer | Suggerimenti (se comando installato + non gia' eseguito per questa US) |
-|---|---|
-| fe | `/a11y` (se `a11y.enabled: true`), `/ux-ui-review` (se `ux_ui.enabled: true`), `/visual-oracle` (se `fe_correctness.visual_oracle.enabled: true`) |
-| be | `/review` (focus robustezza) |
-| db | `/review` (focus robustezza); nota sulla backup strategy se il TSK include migration DDL |
-| qa | suggerimento `flakiness-detection-protocol` se il TSK include test asincroni rilevati nel contesto |
-| docs | `/lint` per verifica integrazione wiki |
+Dopo `status: done` (mai su un TSK parziale), esegui:
 
-### Gate installazione
-
-Prima di emettere ogni suggerimento, il dev-agent verifica che il file
-`.claude/commands/<comando>.md` esista nel repo corrente. Se il file non esiste
-→ suggerimento soppresso silenziosamente (nessun WARNING, nessun output aggiuntivo).
-
-Esempio: se `a11y.enabled: true` ma `.claude/commands/a11y.md` non esiste,
-il suggerimento `/a11y` e' soppresso.
-
-### Deduplication
-
-Il dev-agent legge le entry recenti di `wiki/log.md` relative alla US corrente
-(ricerca per id US nel testo delle entry). Se una capability e' gia' registrata come
-eseguita per quella US nella sessione corrente → suggerimento soppresso.
-
-Questo evita di suggerire due volte la stessa cosa sulla stessa US in piu' TSK
-consecutivi.
-
-### Formato output (condizionale)
-
-La sezione `## Suggerimento post-esecuzione` appare nell'output dell'handoff
-**solo se** almeno un suggerimento supera tutti i gate (installazione + deduplication).
-
-Se 0 suggerimenti rilevanti → la sezione non compare. Comportamento invariato vs v2.23.
-
-Formato (max 3 suggerimenti; se >3 capability rilevanti, priorita' alle capability
-gia' installate — always-on prima di opt-in):
-
-```
-## Suggerimento post-esecuzione
-
-TSK <LAYER> completato. Potresti considerare:
-- `/<comando>` — <motivazione breve, max 1 riga, specifica per il layer>.
-- `/<comando>` — <motivazione breve>.
+```bash
+python3 tools/vcs/contatore_chiusure.py --tsk <TSK-id>
 ```
 
-Esempio per layer `fe`:
-
-```
-## Suggerimento post-esecuzione
-
-TSK FE completato. Potresti considerare:
-- `/a11y` — verifica accessibilita' WCAG 2.2 AA sui componenti appena prodotti.
-- `/ux-ui-review` — review UX/UI se sono state introdotte nuove interfacce utente.
-```
-
-### Tono
-
-Sempre "Potresti considerare", "E' disponibile" — mai imperativo ("Devi", "E' richiesto").
-L'handoff e' uno strumento di chiusura, non un gate bloccante.
-
-### Backward compat
-
-Factory senza le capability suggerite (flag spenti, comandi non installati) → tutti
-i gate falliscono silenziosamente → nessuna sezione `## Suggerimento post-esecuzione`
-nell'output. Comportamento identico a v2.23 (R.P3).
-
-Cross-link: EP-033 | `semantic-drift-scan-protocol` | `orchestrator.md §Fase 6`.
+Lo script incrementa i contatori delle capability accese con soglia > 0 (`repo_align`,
+`ai_policy_check` in `factory.config.yaml`, `triggers.on_tsk_closed_count`) e, alla soglia, stampa
+la verifica da eseguire (`tools/vcs/repo-align.py`, `tools/vcs/ai-policy-scan.py`): eseguila e
+riporta l'output **integrale** in chat (R.18). Nessuna riga = nessuna soglia raggiunta. Mai
+bloccante: un errore del contatore e' una riga di avviso e l'handoff prosegue. Le verifiche sono
+in sola lettura: mai `fetch`, `pull`, `checkout` (R.14, R.B8).

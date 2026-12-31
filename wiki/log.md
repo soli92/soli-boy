@@ -71,3 +71,6 @@ come synthesis, lint report, plan/design/execute run, promote). Formato:
 2026-07-03 | code-reviewer | review TSK-169 iter-1 → pass | TSK-169 | 0 finding. 3 note informative (N-1 duplicate asset src/assets==public/icons logo-horizontal; N-2 duplicate public/favicon.svg==public/icons/soliboy-favicon.svg; N-3 empty <defs> in mono — tutte senza regola canonical applicabile). Accessibilita' PASS (role=img+aria-label+title su tutti e 6 SVG). XML fix verificato corretto. Palette brand coerente. Emergent candidate SVG-ASSET-001 scritta (gate umano). Report: code_quality/reports/TSK-169-iter-1.json
 
 2026-07-06 10:45 | tavola-rotonda — Layout mobile soli-boy: fullscreen adattivo vs sezioni fisse (canvas piccolo, touch overlay, tab nav) (session: f7c3a2b1-9e4d-4f8a-b6c5-d7e8f9a0b1c2) → 1 round, 3 accordi, 0 dissensi registrati — files touched: 1
+
+## [2026-12-31] upgrade | factory 2.42 → 2.52
+`tools/factory-upgrade-apply.py` del master (tag `v2.52.0`). Nessuna capability nuova accesa.

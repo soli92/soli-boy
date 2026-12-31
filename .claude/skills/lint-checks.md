@@ -2,6 +2,12 @@
 name: lint-checks
 description: Procedure dei 4 check eseguiti dal wiki-lint.
 ---
+> **Struttura modulare EP-052**: i check dettagliati vivono in 10 file-famiglia
+> indicizzati in `.claude/skills/lint-checks-index.md`. Questo file è il punto
+> di ingresso (backward compat) e la spina dorsale dei check Class A (Check 1–4 base).
+> Per i check di dettaglio ed estensioni opt-in, caricare i moduli tramite
+> i trigger vincolanti nella sezione §Famiglie check — trigger vincolanti.
+
 # Check del wiki-lint
 
 Riferimenti: `citation-rules` (per la definizione di "claim non citato"),
@@ -16,17 +22,12 @@ Riferimenti: `citation-rules` (per la definizione di "claim non citato"),
    esista un file con slug corrispondente.
    - Wikilink che non risolve → **ERROR broken-link**.
 
-## Check 2 — Claim senza fonte
+## Check 2 — Claim senza fonte (sommario)
 
-Vedi `citation-rules` per la definizione canonica di "claim che richiede
-citazione" (≥ 20 parole, esenzioni, ecc).
-
-Procedura:
-- Per ogni `wiki/**/*.md`, identifica frasi affermative che secondo
-  `citation-rules` devono essere citate.
-- Per ognuna: verifica che entro 3 righe successive (o nella stessa riga) ci sia
-  un `[^src: …]` o un `[[…]]`.
-- Assenza → **WARNING unsourced-claim**.
+Per ogni `wiki/**/*.md`, identifica frasi affermative che richiedono citazione
+(vedi `citation-rules` per soglia ≥ 20 parole ed esenzioni). Assenza di
+`[^src: …]` o `[[…]]` entro 3 righe successive → **WARNING unsourced-claim**.
+Dettaglio procedura, citation audit, heal-eligible e output: `lint-checks-citation.md`.
 
 ## Check 3 — Integrità kanban
 
@@ -51,529 +52,146 @@ Per ogni `TSK-*.md` (v2.7):
 - Ogni US referenzia una pagina wiki: la pagina esiste?
 - Ogni `## Storie collegate` in wiki ha solo storie esistenti?
 
-### 4g — Coerenza scheduler/depends_on (v2.11, PATTERN §18)
-
-Solo se almeno un EP/US/TSK in `management/kanban/**` ha frontmatter `depends_on:` valorizzato:
-
-- Per ogni artefatto con `depends_on: [...]`:
-  - Ogni `<id>` nella lista deve avere lo stesso prefisso dell'artefatto host (EP→EP, US→US, TSK→TSK). Cross-tipo (es. TSK in `depends_on` di US) → **ERROR `invalid-depends-on-type`**.
-  - Ogni `<id>` deve essere file esistente in `management/kanban/**/<id>.md`. Assente → **WARNING `orphan-depends-on`** (referenza a artefatto eliminato o rinominato).
-  - Auto-riferimento (`depends_on` contiene il proprio `id`) → **ERROR `self-depends-on`**.
-- **Cycle detection**: costruisci DAG `E_dep` sull'insieme {EP, US, TSK} e applica toposort (algoritmo di Kahn). Se rimangono nodi con `in_degree > 0` a fine algoritmo → ciclo presente → **ERROR `depends-on-cycle`** con lista dei nodi nel ciclo. Non `heal-eligible` (richiede giudizio semantico).
-- **Drift body ↔ frontmatter** (solo TSK): se il body contiene `## Dependencies\n- TSK-XXX` ma `TSK-XXX` non è in `depends_on:` frontmatter (o viceversa) → **WARNING `dependencies-drift`** (frontmatter prevale per lo scheduler; rinconciliare a mano).
-- **`code_path` validation** (solo TSK con `code_path:` valorizzato):
-  - Ogni glob deve essere stringa non vuota. Glob vuoto → **WARNING `empty-code-path-glob`**.
-  - Se `factory.config.yaml.scheduler.code_path_conflict: strict` e ≥ 2 TSK al "level 0" (depends_on vuoto o tutti soddisfatti) condividono lo stesso glob esatto → **INFO `code-path-overlap`** (non error; informativo per chi pianifica lo sprint, segnala che i due TSK saranno serializzati dal partition step).
-- **`blocked_by` su TSK** (v2.11, esteso da US):
-  - Ogni `Q_NNN` referenziato deve esistere in `management/questions.md`. Assente → **WARNING `orphan-blocked-by-q`**.
-  - Q in `[RISOLTE]` ancora in `blocked_by` di un TSK → **WARNING `stale-blocked-by-tsk`** (simmetrico al check 4b su US; genera `reconcile-needed`).
-- **`scheduler:` block coerenza** (solo se `factory.config.yaml.scheduler` esiste):
-  - `enabled` ∈ `{true, false}`. Altrimenti → **ERROR `invalid-scheduler-enabled`**.
-  - `max_parallel` intero ≥ 1. Altrimenti → **WARNING `invalid-max-parallel`** (applica default 4).
-  - `parallel_gate_threshold` intero ≥ 1 e ≤ `max_parallel`. Altrimenti → **WARNING `invalid-gate-threshold`** (applica default 3).
-  - `code_path_conflict` ∈ `{strict, warn, off}`. Altrimenti → **ERROR `invalid-conflict-mode`**.
-  - `empty_code_path_policy` ∈ `{serial, parallel}`. Altrimenti → **ERROR `invalid-empty-policy`**.
-
-### 4f — Coerenza Publisher (v2.10, PATTERN §17)
-
-Solo se `factory.config.yaml.kanban_publish` esiste:
-
-- Read `factory.config.yaml.kanban_publish`. Estrai `provider`, `target`, `auth_env`, `mode`, `batch_limit`, `mapping`.
-- `provider` ∈ `{none, github, gitlab, jira, linear, custom}`. Altrimenti **ERROR `invalid-publish-provider`**.
-- `mode` ∈ `{push-only}` per v2.10 (`bidirectional` riservato a v2.11). Altrimenti **ERROR `invalid-publish-mode`**.
-- Se `provider ≠ none`:
-  - `target` non vuoto. Assenza → **ERROR `missing-publish-target`**.
-  - `auth_env` non vuoto. Assenza → **ERROR `missing-publish-auth-env`**.
-  - `batch_limit` intero ≥ 1. Altrimenti **WARNING `invalid-batch-limit`** (applica default 10).
-  - Mapping coerente: `mapping.epic_to ∈ {milestone, issue-label, project-column}`, `mapping.story_to ∈ {issue-label, issue-type-story}`, `mapping.task_to ∈ {issue-label}`, `mapping.sprint_to ∈ {milestone, project-iteration, cycle}`. Altrimenti **ERROR `invalid-publish-mapping`**.
-  - Esistenza sub-agent corrispondente in `.claude/agents/<provider>-publisher.md`. Assenza → **ERROR `publisher-agent-missing`**.
-  - Esistenza skill `.claude/skills/<provider>-mapping.md`. Assenza → **ERROR `publisher-mapping-missing`**.
-- Per ogni `management/kanban/EP-*/EP-*.md`, `US-*/US-*.md`, `**/TSK-*.md`:
-  - Frontmatter `external_id:` valorizzato:
-    - Forma `<prefisso>:<id>` con `<prefisso>` ∈ `{github, gitlab, jira, linear}`. Altrimenti **ERROR `invalid-external-id-format`**.
-    - Se `kanban_publish.provider: none` → **WARNING `orphan-external-id`** (il file ha un `external_id:` ma il publish è disabilitato; eredità di config precedente).
-    - Se `kanban_publish.provider ≠ none` e prefisso ≠ provider → **WARNING `external-id-cross-provider`** (il file è pubblicato su un provider diverso da quello attualmente configurato; il publisher attuale lo skipperà).
-  - Frontmatter `external_id:` assente:
-    - Se `kanban_publish.provider ≠ none` e `status: in-progress|done` → **WARNING `unpublished-active-artifact`** (l'artefatto è attivo ma mai pubblicato; suggerisci `/kanban-publish run`).
-- `wiki/log.md` ultime 10 entry `publish`: presenza di `provider:` + `created=N`, `updated=M`. Assenza → **WARNING `publish-without-summary`**.
-
-### 4e — Coerenza manifest ↔ raw filesystem (v2.9, PATTERN §16)
-
-Solo se `raw/.extraction-manifest.json` esiste:
-
-- Per ogni entry `<key>` nel manifest:
-  - Campo `source` ∈ `{pdf, figma, notion, ...}`. Assente → assume `pdf` (retrocompat) ma emit **WARNING `manifest-source-implicit`** (suggerisce di esplicitare).
-  - Campo `primary_artifact` (v2.9): file esistente in `raw/`. Mancante o broken path → **ERROR `manifest-primary-missing`**.
-  - Per `source: pdf`: `primary_artifact` deve essere `raw/<key>.txt`. Mismatch → **ERROR `manifest-shape-mismatch`**.
-  - Per `source: figma`: `primary_artifact` deve essere `raw/<key>.kb.json` ed essere JSON parsabile. Mismatch o JSON malformato → **ERROR `manifest-shape-mismatch`** (sub-categoria `kb-json-invalid` se malformed).
-  - Per `source: figma`: il KB JSON deve avere top-level `project`, `screens`, `components`, `flows`, `features`, `tokens` (anche se vuoti). Top-level mancante → **WARNING `kb-schema-incomplete`** (l'estrazione potrebbe essere stata parziale; vedi `extraction_metadata.status`).
-  - `secondary_artifacts[]` (v2.9): ogni path elencato deve esistere. File mancante → **WARNING `manifest-secondary-missing`**.
-  - `extracted_at`: ISO-8601 parsabile. Mismatch → **WARNING `manifest-bad-timestamp`**.
-  - `extractor_version` (v2.9): presente per entries scritte da v2.9+. Assenza in entries antecedenti accettata silenziosamente.
-
-- **Inverso (filesystem → manifest)**:
-  - Per ogni `raw/*.txt` non in `raw/images/`: deve avere entry corrispondente nel manifest. Assenza → **WARNING `orphan-raw-artifact`** (probabilmente sync-docs non è ancora stato eseguito; suggerisce `/sync-docs`).
-  - Per ogni `raw/*.kb.json`: deve avere entry con `source: figma`. Assenza → **WARNING `orphan-raw-artifact`** (suggerisce di rieseguire `/figma-sync` o di aggiungere manualmente l'entry).
-
-- **Isolamento (PATTERN §16 invariante)**:
-  - `raw/<key>.txt` con manifest `source: figma` → **ERROR `sync-adapter-collision`**.
-  - `raw/<key>.kb.json` con manifest `source: pdf` → **ERROR `sync-adapter-collision`**.
-
-### 4d — Coerenza VCS (v2.8, PATTERN §7 r.14, §15)
-
-Solo se `factory.config.yaml` esiste con `vcs.mode` valorizzato:
-
-- `vcs.mode: none` → `code_path` DEVE essere `""`. Altrimenti **ERROR `vcs-mode-mismatch`**.
-- `vcs.mode: monorepo` → `code_path` deve essere relativo e dentro al repo
-  (non assoluto, non `../`). Altrimenti **ERROR `vcs-mode-mismatch`**.
-- `vcs.mode: submodule`:
-  - `vcs.submodule_path` valorizzato e non vuoto. Altrimenti **ERROR `missing-submodule-path`**.
-  - File `.gitmodules` esistente al root del repo. Altrimenti **ERROR `missing-gitmodules`**.
-  - Entry per `<submodule_path>` presente in `.gitmodules`. Altrimenti **ERROR `submodule-not-declared`**.
-  - Submodule inizializzato (`<submodule_path>/.git` esiste come file o directory). Altrimenti **WARNING `submodule-not-initialized`** (suggerisce `git submodule update --init --recursive`).
-- `vcs.mode: sibling` → `code_path` deve esistere sul filesystem (se valorizzato).
-  Se assente → **WARNING `sibling-code-path-not-found`** (può essere intenzionale
-  pre-clone). Se presente ma non git repo → **WARNING `sibling-not-git-repo`**.
-- `vcs.mode: external` → nessun check (path opaco).
-- `branch_strategy` ∈ `{shared, per-tsk, per-sprint}` → altrimenti **ERROR `invalid-branch-strategy`**.
-- `commit_coupling` ∈ `{pin, float}` → altrimenti **ERROR `invalid-commit-coupling`**.
-- Se `commit_coupling: pin` → file `.factory-lock` esiste al root (anche vuoto,
-  almeno header). Assenza → **WARNING `missing-factory-lock`** (suggerisce di
-  crearlo o cambiare a `float`).
-- `wiki/log.md` ultime 10 entry `develop`: il campo `**VCS mode:**` è presente.
-  Assenza in ≥ 1 entry → **WARNING `develop-without-vcs-info`** (entry pre-v2.8,
-  retrocompat OK).
-
-### 4c — Coerenza topology ↔ filesystem ↔ routing (v2.7, PATTERN §7 r.13)
-
-Solo se `factory.config.yaml` esiste:
-
-- Leggi `factory.config.yaml`: estrai `topology`, `routing`, `code_path`.
-- Per ogni `routing.X: agent` in `{be, fe, db, qa}`: verifica esistenza
-  `.claude/agents/<X>-dev.md`. Assenza → **ERROR routing-missing-agent**.
-- Per ogni `<X>-dev.md` presente: verifica `routing.X: agent`. Mismatch →
-  **ERROR orphan-dev-agent**.
-- `topology:` ∈ `{knowledge-only, plan-only, full-stack-agents, hybrid-be-agents, hybrid-fe-agents, custom}`.
-  Altrimenti → **ERROR invalid-topology**.
-- Se topologia ∈ {`full-stack-agents`, `hybrid-*`, `custom` con almeno un dev}
-  ma `code_path:` è stringa vuota → **WARNING dev-agents-without-code-path**.
-- Per ogni TSK con `consumer: agent`: verifica esista l'agente `<layer>-dev.md`
-  corrispondente. Assenza → **WARNING tsk-consumer-no-agent** (è valido, ma
-  l'utente dovrà esplicitamente forzare via `/dev`).
-
-### 4b — Coerenza Q ↔ kanban (v2.6, gate L4 graduato)
-
-- Per ogni `Q_NNN` in `management/questions.md` `[APERTE]`: verifica presenza
-  campo `**Bloccante:** hard | soft`. Assenza → **WARNING missing-blocking-level**
-  (non ERROR, per compatibilità retroattiva pre-v2.6; default = `hard`).
-- Per ogni `Q_NNN` in `[RISOLTE]`: cerca US con `blocked_by:.*Q_NNN` o
-  `pending_clarification:.*Q_NNN`. Match → **WARNING stale-blocked-by**:
-  la US referenzia una Q già chiusa. Suggerisce: invocare `product-manager`
-  o riconciliare manualmente. (Vedi marker `reconcile-needed` in `wiki/log.md`
-  generati da `propagate-resolution`.)
-- Per ogni US con `pending_clarification:` non vuota: verifica che almeno
-  un ADR la citi nel proprio `pending_clarification:` frontmatter. Mismatch →
-  **WARNING orphan-pending-clarification**.
-
-### 4n — Granularità TSK FE (State Matrix DoD, v2.17, opt-in)
-
-**WARNING-only — mai ERROR**, mai `heal-eligible` (la scomposizione è decisione del TPM/Arch,
-giudizio semantico). Il lint informa, non blocca.
-
-**Trigger (AND — tutte e 5 vere)**:
-
-```
-TSK.layer == 'fe'
-AND factory.config.yaml.fe_correctness.granularity_lint == true
-AND TSK ha sezione '## DoD FE — stati obbligatori'
-AND TSK.estimate > granularity.max_estimate_hours
-AND states_checked(TSK) > granularity.max_states
-```
-
-L'AND (non OR, a differenza del prompt preventivo in `scrivi-task`) è curativo: il warning
-cattura solo il caso patologico «grosso E complesso UI», riducendo i falsi positivi.
-
-- `states_checked(TSK)` = righe che matchano `^\s*-\s*\[x\]\s+` dentro la sezione `## DoD FE —
-  stati obbligatori`. Sezione assente → `states_checked == 0` → check no-op.
-- **Gate**: `fe_correctness.granularity_lint: false` (default) o blocco assente → no-op totale.
-- Soglie `fe_correctness.granularity.{max_estimate_hours, max_states}` (default `{8, 3}`),
-  confronto **strict `>`** (boundary == soglia → no warning).
-
-**Output** (sezione `## WARNING (igiene)`):
-
-```
-- [WARNING][granularity][4n] TSK-051: ha estimate: 16h (> 8) e copre 5 stati FE (> 3): considerare scomposizione.
-```
-
-«4n» segue la serie alfabetica; non collide con i check esistenti.
-
-### 4o — TSK FE done senza scan a11y verificata (Accessibility Testing Capability, EP-007 US-027, ADR-016 §A/§I)
-
-**Pattern allineato a Check 4m (EP-002 US-007) + Check 4n (EP-006 US-022)** (R.P3 opt-in
-totale): WARNING-only, opt-in via flag config, nessun ERROR meccanico. Check 4o eredita la
-stessa shape per coerenza framework.
-
-**Severità: WARNING-only — mai ERROR** (R.P3 opt-in totale + decisione ADR-016 §A). Il
-completamento di uno scan a11y prima del done è scope del derivatore di factory, non
-automatizzabile come gate hard: il lint informa, non blocca mai `/lint` né il Develop. Mai
-`heal-eligible` (giudizio semantico).
-
-**Trigger (AND — tutte le condizioni devono essere vere)**:
-
-```
-TSK.layer == 'fe'
-AND factory.config.yaml.a11y.required_on_fe_done == true
-AND TSK.status == 'done'
-AND NOT (TSK.frontmatter.a11y_status IN ['pass', 'skip'])
-AND NOT (TSK.frontmatter.a11y_status == 'skip' AND TSK.frontmatter.a11y_skip_reason valorizzato)
-```
-
-(In pratica: WARNING se `a11y_status` è assente, `pending`, `major` o `critical`, **oppure**
-è `skip` ma `a11y_skip_reason` è vuoto/assente. La condizione `a11y_report` assente è
-implicata: un report a11y produce `a11y_status: pass|major|critical`, non lascia il campo
-assente/`pending`.)
-
-**Gate**: `factory.config.yaml.a11y.required_on_fe_done: false` (default off, opt-in totale,
-backward compat). Se assente o `false` → no-op totale (Check 4o non si applica,
-indipendentemente dallo stato dei TSK FE). [^src: ADR-016 §A + §I + §J]
-
-**Esenzione**: TSK FE che dichiara `a11y_status: skip` **con** `a11y_skip_reason:` valorizzato
-→ no WARNING (il derivatore ha dichiarato esplicitamente che il TSK non è soggetto a scan,
-es. "componente coperto da scan parent route"). L'esenzione richiede motivazione esplicita.
-
-**Esenzione parziale (incoerenza)**: TSK FE con `a11y_status: skip` **senza**
-`a11y_skip_reason:` → WARNING diverso (l'esenzione è dichiarata ma non motivata):
-
-```
-TSK <id> ha a11y_status: skip ma manca a11y_skip_reason. Aggiungere motivazione.
-```
-
-**Messaggio (template verbatim, placeholder `<id>`, `<value>`)**:
-
-```
-TSK <id> FE done senza scan a11y verificata (a11y_status: <value>). Eseguire `/a11y <id>` o aggiungere `a11y_status: skip` con `a11y_skip_reason: <motivazione>`. Vedi ADR-016, US-027.
-```
-
-**Output format** (sezione `## WARNING (igiene)` del report):
-
-```
-- [WARNING][a11y][4o] TSK-051: FE done senza scan a11y verificata (a11y_status: pending). Eseguire /a11y TSK-051 o aggiungere a11y_status: skip con a11y_skip_reason. Vedi ADR-016, US-027.
-- [WARNING][a11y][4o] TSK-052: ha a11y_status: skip ma manca a11y_skip_reason. Aggiungere motivazione.
-```
-
-**Scenari di verifica**:
-
-| # | layer | status | a11y_status | a11y_skip_reason | flag `required_on_fe_done` | esito atteso |
-|---|---|---|---|---|---|---|
-| 1 | fe | done | assente | — | `false` (default) | no warning (gate off, backward compat) |
-| 2 | fe | done | assente | — | `true` | **WARNING 4o** (scan a11y mancante) |
-| 3 | fe | done | `pass` | — | `true` | no warning (scan verificata pass) |
-| 4 | fe | done | `skip` | valorizzato | `true` | no warning (esenzione motivata) |
-| 5 | fe | done | `skip` | assente | `true` | **WARNING 4o** (skip senza motivazione) |
-| 6 | be | done | assente | — | `true` | no warning (layer != fe) |
-
-**Numerazione**: «4o» segue «4n» (State Matrix v2.18, EP-006 US-022) nella serie alfabetica;
-non collide con alcun check esistente in questo file (segue «4n», precede «4p»).
-
-### 4p — TSK FE done senza review UX/UI verificata (UX/UI Review & Design Capability, EP-008 US-032, ADR-020 §G)
-
-**Pattern allineato a Check 4m (EP-002 US-007) + Check 4n (EP-006 US-022) + Check 4o (EP-007
-US-027)** (R.P3 opt-in totale): WARNING-only, opt-in via flag config, nessun ERROR meccanico.
-Check 4p eredita la stessa shape per coerenza framework.
-
-**Severità: WARNING-only — mai ERROR** (R.P3 opt-in totale + decisione ADR-020 §G). Il
-completamento di una review UX/UI prima del done è scope del derivatore di factory, non
-automatizzabile come gate hard (la review UX è additive value, non semantic precondition —
-ADR-019 §Rationale 2): il lint informa, non blocca mai `/lint` né il Develop. Mai
-`heal-eligible` (giudizio semantico).
-
-**Trigger (AND — tutte le condizioni devono essere vere)**:
-
-```
-TSK.layer == 'fe'
-AND factory.config.yaml.ux_ui.required_on_fe_done == true
-AND TSK.status == 'done'
-AND NOT (TSK.frontmatter.ux_ui_status == 'pass')
-AND NOT (TSK.frontmatter.ux_ui_status == 'skip' AND TSK.frontmatter.ux_ui_skip_reason valorizzato)
-```
-
-(In pratica: WARNING se `ux_ui_status` è assente, `pending`, `conditional` o `reject`,
-**oppure** è `skip` ma `ux_ui_skip_reason` è vuoto/assente.)
-
-**Gate**: `factory.config.yaml.ux_ui.required_on_fe_done: false` (default off, opt-in totale,
-backward compat). Se assente o `false` → no-op totale (Check 4p non si applica,
-indipendentemente dallo stato dei TSK FE). [^src: ADR-020 §G + §J]
-
-**Esenzione**: TSK FE che dichiara `ux_ui_status: skip` **con** `ux_ui_skip_reason:` valorizzato
-→ no WARNING (il derivatore ha dichiarato esplicitamente che il TSK non è soggetto a review UX/UI).
-L'esenzione richiede motivazione esplicita.
-
-**Esenzione parziale (incoerenza)**: TSK FE con `ux_ui_status: skip` **senza**
-`ux_ui_skip_reason:` → WARNING diverso (l'esenzione è dichiarata ma non motivata):
-
-```
-TSK <id> ha ux_ui_status: skip ma manca ux_ui_skip_reason. Aggiungere motivazione.
-```
-
-**Messaggio (template verbatim, placeholder `<id>`, `<value>`)**:
-
-```
-TSK <id> FE done senza review UX/UI verificata (ux_ui_status: <value>). Eseguire `/ux-ui-review <id>` o aggiungere `ux_ui_status: skip` con `ux_ui_skip_reason: <motivazione>`. Vedi ADR-020, US-032.
-```
-
-**Output format** (sezione `## WARNING (igiene)` del report):
-
-```
-- [WARNING][ux-ui][4p] TSK-051: FE done senza review UX/UI verificata (ux_ui_status: pending). Eseguire /ux-ui-review TSK-051 o aggiungere ux_ui_status: skip con ux_ui_skip_reason. Vedi ADR-020, US-032.
-- [WARNING][ux-ui][4p] TSK-052: ha ux_ui_status: skip ma manca ux_ui_skip_reason. Aggiungere motivazione.
-```
-
-**Scenari di verifica**:
-
-| # | layer | status | ux_ui_status | ux_ui_skip_reason | flag `required_on_fe_done` | esito atteso |
-|---|---|---|---|---|---|---|
-| 1 | fe | done | assente | — | `false` (default) | no warning (gate off, backward compat) |
-| 2 | fe | done | assente | — | `true` | **WARNING 4p** (review UX/UI mancante) |
-| 3 | fe | done | `pass` | — | `true` | no warning (review verificata pass) |
-| 4 | fe | done | `skip` | valorizzato | `true` | no warning (esenzione motivata) |
-| 5 | fe | done | `skip` | assente | `true` | **WARNING 4p** (skip senza motivazione) |
-| 6 | be | done | assente | — | `true` | no warning (layer != fe) |
-
-**Numerazione**: «4p» segue «4o» (a11y v2.18, EP-007 US-027) nella serie alfabetica; non
-collide con alcun check esistente in questo file (segue «4o»).
-Distinto da Check 4o: 4o enforce lo scan a11y (`a11y.required_on_fe_done`, campo `a11y_status`),
-4p enforce la review UX/UI (`ux_ui.required_on_fe_done`, campo `ux_ui_status`) — gate, trigger
-e campi frontmatter indipendenti, possono coesistere (a11y e ux-ui sono capability distinte).
-
-### 4z — Incoerenza `functional_status` ↔ report (FE Functional Oracle, EP-018, v2.20)
-
-**WARNING-only**. Verificare che il campo frontmatter `functional_status:` (se presente) sia
-coerente con l'ultimo report dell'oracle disponibile in `code_quality/reports/`.
-
-**Trigger**: `factory.config.yaml.fe_correctness.functional_oracle.enabled: true` E il TSK ha
-layer `fe` con `status: done` E dichiara `functional_status:` valorizzato.
-
-**Condizione di WARNING**: `functional_status: pass` ma nessun report oracle trovato
-in `code_quality/reports/<TSK-id>-functional-oracle-*.md`; oppure l'ultimo report ha
-verdict diverso da `pass`. Non è un ERROR meccanico (il report potrebbe essere in altro path
-o il TSK potrebbe non avere acceptance-spec): WARNING-only, nessun heal-eligible.
-
-**Esenzione**: TSK senza `functional_status:` nel frontmatter → no-op totale.
-
-**Formato warning**:
-```
-[WARNING][functional-oracle][4z] TSK-XXX: functional_status: pass ma nessun report oracle trovato in code_quality/reports/. Verificare coerenza o rimuovere il campo se il functional oracle non è stato eseguito.
-```
-
-**Gating**: `factory.config.yaml.fe_correctness.functional_oracle.enabled: true`
-(backward compat). Se assente o `false` → no-op totale (Check 4z non si applica).
-
-**Numerazione**: «4z» segue «4p» (UX/UI v2.18, EP-008 US-032) nella serie alfabetica;
-non collide con alcun check esistente in questo file.
-
-### Check 4ag — Staleness wiki pages (always-on, EP-031)
-
-Controlla `updated_at` frontmatter di ogni pagina wiki.
-- `age > 365gg` → WARNING: `STALE_PAGE: <path> (last updated: <date>)`
-- `age > 180gg` → INFO: `AGING_PAGE: <path>`
-- `MISSING-DATE` (assente o non parsabile) → WARNING: `MISSING-DATE: <path>`
-Zero API, deterministico. Nessun gate config richiesto.
-
-Trigger: **always-on** — eseguito sempre come parte di `/lint`, indipendentemente
-da `wiki_lint.semantic_check.enabled`. Non è un gate bloccante.
-
-### Check 4af — Semantic drift via embedding (opt-in, EP-031, research)
-
-**Gated**: eseguito SOLO se `wiki_lint.semantic_check.enabled: true`.
-A flag spento (default) → no-op totale, nessuna chiamata API.
-**Severita': INFO only** — mai WARNING, mai ERROR.
-
-Algoritmo: scopre pagine con `pattern_section:` nel frontmatter,
-calcola embedding (Voyage-3 o LLM-judge fallback), compara coseno similarity
-vs soglia `similarity_threshold`. Score < soglia → emette INFO per review umana.
-
-Invocazione: non automatico, trigger manuale via `/semantic-drift-scan`. Non blocca
-alcun flusso CI/CD, release o wave dispatch. Vedi skill `semantic-drift-scan-protocol`.
-
-## Citation audit (periodico)
-
-Per ogni `[^src: <path> §<sez>]` in `wiki/**`:
-- Verifica che `<path>` esista.
-- Verifica che `<sez>` sia presente (header markdown matching) nel file citato.
-- Vedi `citation-rules` per la grammatica completa.
-
-Output separato: `wiki/lint/YYYY-MM-DD-citation-audit.md`.
-
-## Classificazione `heal-eligible` (deterministica)
-
-Per ogni ERROR, marca `heal-eligible: true` SOLO se rientra nella whitelist
-`heal-protocol`:
-
-- `broken-wikilink` → eligible iff esiste slug `Y` con `fuzzy(X, Y) ≥ 0.90`.
-- `missing-frontmatter-field` → eligible iff il campo è deducibile dal path
-  (`type` da `wiki/<kind>/`, `id` da `EP-XXX|US-YYY|TSK-ZZZ`).
-- `citation-section-mismatch` → eligible iff esiste header `H` nel file citato
-  con `edit_distance(<sez>, H) ≤ 3`.
-- `id-duplicate` → **mai** eligible (rischio di rompere riferimenti esterni).
-- WARNING / orphan / claim non citato / contradiction / gap / `missing-blocking-level` / `stale-blocked-by` / `orphan-pending-clarification` → mai eligible (richiedono giudizio semantico).
-
-## Output report
-
-Path: `wiki/lint/YYYY-MM-DD-lint-report.md`
-
-```markdown
 ---
-type: lint
-date: YYYY-MM-DD
-heal_eligible_count: N
-heal_eligible_categories: [broken-wikilink, missing-frontmatter-field, citation-section-mismatch]
+
+## Famiglie check — Trigger vincolanti
+
+> Ogni trigger è **fail-closed**: se il file manca → fermati e segnala. Non procedere
+> con i check della famiglia se il modulo non è caricato.
+
+### Always-on (eseguire sempre, indipendentemente dai flag config)
+
+- Prima di eseguire i check di struttura wiki estesi (4ag, 4af, 4an e ext. Check 1),
+  leggi obbligatoriamente `.claude/skills/lint-checks-wiki-structure.md`;
+  se il file manca → fermati e segnala.
+- Prima di eseguire i check kanban estesi (4g, 4b, 4m e ext. Check 3),
+  leggi obbligatoriamente `.claude/skills/lint-checks-kanban.md`;
+  se il file manca → fermati e segnala.
+- Prima di eseguire i check di citazione (Check 2 dettaglio, Citation audit),
+  leggi obbligatoriamente `.claude/skills/lint-checks-citation.md`;
+  se il file manca → fermati e segnala.
+- Prima di eseguire i check agente-QA (4ad, 4ae, 4ai, 4aj),
+  leggi obbligatoriamente `.claude/skills/lint-checks-agent-qa.md`;
+  se il file manca → fermati e segnala.
+- Prima di eseguire i check di governance (4v, 4w, 4x, 4al, 4am),
+  leggi obbligatoriamente `.claude/skills/lint-checks-governance.md`;
+  se il file manca → fermati e segnala.
+
+### Config opt-in (caricare solo se il flag corrispondente è attivo)
+
+- Se `vcs.branch_awareness.enabled`, `kanban_publish.provider != none`
+  o `content_share.enabled`: prima di eseguire i check config (4c, 4d, 4e, 4f, 4ah, 4ak),
+  leggi obbligatoriamente `.claude/skills/lint-checks-config.md`;
+  se il file manca → fermati e segnala.
+- Se un flag `fe_correctness.*` è abilitato (es. `granularity_lint`,
+  `a11y.required_on_fe_done`): prima di eseguire i check FE quality (4n, 4o, 4p, 4ac, 4y, 4ao),
+  leggi obbligatoriamente `.claude/skills/lint-checks-fe-quality.md`;
+  se il file manca → fermati e segnala.
+- Se `compression.output.enabled` o `compression.context.enabled`:
+  prima di eseguire i check compression (4s, 4u, 4aa, 4ab, 4ab-bis),
+  leggi obbligatoriamente `.claude/skills/lint-checks-compression.md`;
+  se il file manca → fermati e segnala.
+- Se `fe_correctness.functional_oracle.enabled` o task analytics presenti nel kanban:
+  prima di eseguire i check oracle-analytics (4z, 4q, 4r),
+  leggi obbligatoriamente `.claude/skills/lint-checks-oracle-analytics.md`;
+  se il file manca → fermati e segnala.
+
+### EP-065 Fleet Discipline (always-on — Check 4at)
+
+- Prima di eseguire il check disciplina d'ingresso capability (4at),
+  leggi obbligatoriamente `.claude/skills/lint-checks-agent-fleet.md`;
+  se il file manca → fermati e segnala.
+
+### EP-060 Fleet Health (opt-in `refactor_agent_skills.enabled`)
+
+- Se `refactor_agent_skills.enabled: true`: prima di eseguire il check fleet health (4ap),
+  leggi obbligatoriamente `.claude/skills/lint-checks-agent-fleet.md`;
+  se il file manca → fermati e segnala.
+
 ---
-# Lint Report — YYYY-MM-DD
 
-## Riepilogo
-| Check | Errors | Warnings |
-|---|---|---|
-| 1 — Orphan + wikilink | N | N |
-| 2 — Claim senza fonte | N | N |
-| 3 — Integrità kanban | N | N |
-| 4 — Coerenza wiki↔kanban | N | N |
-| 4b — Coerenza Q↔kanban (v2.6) | N | N |
-| 4c — Coerenza topology (v2.7) | N | N |
-| 4d — Coerenza VCS (v2.8) | N | N |
-| 4e — Coerenza manifest↔raw (v2.9) | N | N |
-| 4f — Coerenza Publisher (v2.10) | N | N |
-| 4g — Coerenza scheduler/depends_on (v2.11) | N | N |
+## Check eseguiti da script — si eseguono e si citano, non si stimano
 
-## ERROR meccanici (heal-eligible)
-- [ERROR][broken-wikilink][heal-eligible] wiki/concepts/foo.md: `[[oidc-flow]]` → suggerito `[[oidc-flows]]` (fuzzy 0.95)
-- [ERROR][missing-frontmatter-field][heal-eligible] wiki/sources/bar.md: manca `type`, deducibile da path → `source`
+Questi check hanno un'implementazione eseguibile che legge **tutta** la popolazione. Per
+loro l'esecutore lancia lo script e ne riporta le righe (`- [SEVERITA][codice][check] ...`)
+cosi' come sono: non produce finding propri, non campiona, non stima. Se lo script fallisce
+li marca `NON ESEGUITO` con l'errore, senza sostituirli con una stima.
 
-## ERROR non meccanici (manuali)
-- [ERROR][id-duplicate] management/kanban/EP-002/US-013/US-013.md: id duplicato di US-007 (NON heal-eligible)
-
-## WARNING (igiene, mai heal-eligible)
-- [WARNING] wiki/concepts/orphan.md: pagina non linkata dall'index.
-- [WARNING][missing-blocking-level] management/questions.md Q_003: campo `**Bloccante:**` assente, applico default `hard`.
-- [WARNING][stale-blocked-by] management/kanban/EP-001/US-017/US-017.md: `blocked_by: [Q_001]` ma Q_001 è in `[RISOLTE]` dal 2026-05-19. Vedi `reconcile-needed` in `wiki/log.md`.
-- [WARNING][orphan-pending-clarification] management/kanban/.../US-024.md: `pending_clarification: [Q_005]` ma nessun ADR cita Q_005.
+```bash
+python3 tools/lint/run-deterministic.py --out wiki/lint/YYYY-MM-DD-deterministic.md
 ```
 
-## Check 4ah — Branch Awareness config coherence (WARNING, opt-in — EP-034)
+| Check | Script (anche singolarmente, `--json`) |
+|---|---|
+| 1, 4, 4ag | `python3 tools/lint/check-wiki-structure.py [--oggi YYYY-MM-DD]` |
+| 3, 4as, 4b | `python3 tools/lint/check-kanban-integrity.py` |
+| 4au | `python3 tools/lint/check-status-rollup.py` |
+| 4am | `python3 tools/lint/check-version-coherence.py` |
+| 4ar | `python3 tools/lint/check-expired-sunset.py .` |
+| 4aq | `python3 tools/lint/check-portable-paths.py` |
+| 4ax | `python3 tools/lint/check-submodule-ignore.py .` |
+| 4bb | `python3 tools/lint/check-log-append-guard.py [--storia N] .` |
+| 4bc | `python3 tools/lint/check-gap-closures.py .` |
+| 4bd | `python3 tools/lint/check-gaps-append-guard.py [--storia N] .` |
+| 4be | `python3 tools/lint/check-date-lavoro.py .` |
+| 4bf, 4bg | `python3 tools/lint/check_dati_derivati.py .` |
+| 4bn | `python3 tools/lint/check_marcatori_conflitto.py .` (marcatori di conflitto su HEAD nei file in coda; WARNING) |
+| 4bo | `python3 tools/lint/check_lettori_registro_sessioni.py --root .` (lettori diretti di `memory/active-sessions.yaml` senza `registry_path()`; WARNING) |
+| 4bp | `python3 tools/lint/check-agent-reparto.py --root .` (ogni `.claude/agents/*.md` ha `reparto:` tra gli otto reparti; ERROR) |
+| 4bq | `python3 tools/lint/check_approvazione_corrente.py --root .` (pagine `approved` cambiate dopo `approved_at:`, WARNING; senza data, INFO) |
+| 4br | `python3 tools/lint/check_unit_paths.py --root .` (percorsi del repo citati fra backtick in `.claude/{commands,skills,agents}/` che non esistono, WARNING; perimetro e esenzioni nella docstring) |
+| 4bh | `python3 tools/lint/check_evidenza_test_be.py --root .` (regola `lint.kanban.be_test_evidence`, default off) |
+| 4bi | `python3 tools/lint/check_tracciabilita_design.py --root .` (chiave `design_traceability`, default off; no-op senza report W1) |
+| 4bj | `python3 tools/lint/check-secrets.py --root .` (gitleaks; assente = WARNING NON_VERIFICABILE; ERROR da `required_from` della guardia, vedi `CAPABILITIES.md` §controlli_sicurezza) |
+| 2 (solo audit citazioni) | `python3 tools/lint/check-citation-audit.py --root .` (path e `§` delle `[^src: ...]` in `wiki/`; i claim senza fonte `unsourced-claim` restano all'LLM) |
+| 4ap | `python3 tools/lint/check-agent-oversize.py --root .` (unita' agenti/skill sopra soglia; WARNING; no-op a `refactor_agent_skills.enabled: false`, `--forza` per misurare) |
+| 4ak, 4ah | `python3 tools/lint/check-config-coherence.py --root .` (content_share completo; branch_awareness enum, sotto-flag, mode, manifest; WARNING, 4ah degenere INFO) |
+| 4at | `python3 tools/lint/check-capability-ingress.py --root .` (wrapper di `tests/test_fleet_contract.py`, asse 4; ERROR; senza pytest NON VERIFICABILE = WARNING) |
+| 4bk | `python3 tools/lint/check-ingest-agent-tools.py --root .` (eccezioni a scadenza in `ingest_agent_tools`) |
+| 4bl | `python3 tools/lint/check-settings-paths.py --root .` (legge solo `.claude/settings.json`) |
+| 4g | `python3 tools/lint/check-depends-on.py --root .` (depends_on, cicli, code_path, blocked_by dei TSK, blocco `scheduler:`; il drift `## Dependencies` e' solo candidato INFO) |
+| 4ai | `python3 tools/lint/check-agent-infrastructure.py --root .` (tool, skill e comandi referenziati dagli agenti; WARNING) |
+| 4aj, 4bm | `python3 tools/lint/check-model-tier.py --root .` (`model:` degli agenti contro il registro `models:`; ERROR) |
+| 4ad | `python3 tools/lint/check-qa-failure-classification.py --root .` (gate `qa_layer.failure_taxonomy.enabled` e `routing.qa: agent`, default off; WARNING) |
+| 4ae | `python3 tools/lint/check-qa-quarantine.py --root .` (gate `qa_layer.flakiness_detection.enabled`, default off; legge `analytics/qa/quarantine.json`, assente = nessun finding dichiarato; WARNING) |
+| 4ab-bis | `python3 tools/lint/check-temporal-state.py --root .` (gate `temporal.enabled` e `temporal.state_machine.required_on_xl`, default off; WARNING, INFO per estimate assente) |
+| 4aa, 4u, 4s.1 | `python3 tools/lint/check-event-store.py --root .` (legge `analytics/events/*.jsonl`; gate `compression.output.consistency_check.required_on_chain` e `temporal.budget.required_on_wave_close`, default off; store assente = INFO non verificabile; WARNING) |
+| 4j | `python3 tools/lint/check_target_tsk.py --root .` (regola `lint.kanban.tsk_target`, default off) |
+| 4c | `python3 tools/lint/check-config-topologia.py --root .` (topology, routing e agenti dev; ERROR/WARNING) |
+| 4d | `python3 tools/lint/check-config-vcs.py --root .` (`vcs.mode`, `.gitmodules`, `.factory-lock`, ultime 10 voci `develop` con `**VCS mode:**`; ERROR/WARNING) |
+| 4e | `python3 tools/lint/check-config-manifest.py --root .` (`raw/.extraction-manifest.json` contro `raw/`, schema `*.kb.json`, collisioni fra adapter; ERROR/WARNING) |
+| 4q | `python3 tools/lint/check-task-measurement.py --root .` (TSK done senza `cost_event_log`/`effort_hours`; WARNING, gate `analytics.measurement.required_on_done`) |
+| 4w, 4x, 4al | `python3 tools/lint/check-release-governance.py --root .` (schema dei RUN-REPORT in `validation/runs/*/`, evidenza di validazione nel CHANGELOG, GATE-REPORT dichiarati; 4w/4x con `battle_test_gate.enabled`, 4al sempre) |
+| 4m | `python3 tools/lint/check-risk-classification.py --root .` (`risk_classification` di EP/US/TSK contro `management/risk-registry.md`; WARNING) |
+| 4f | `python3 tools/lint/check-publisher.py --root .` (blocco `kanban_publish`, agente e skill del provider, `external_id` degli artefatti, ultime 10 voci `publish` del log) |
+| 4n | `python3 tools/lint/check-fe-granularity.py --root .` (TSK FE con sezione `## DoD FE` grossi e con molti stati; opt-in `fe_correctness.granularity_lint`; WARNING) |
+| 4o, 4p | `python3 tools/lint/check-fe-a11y-ux.py --root .` (TSK FE done senza `a11y_status` / `ux_ui_status` verificati; opt-in `a11y.required_on_fe_done`, `ux_ui.required_on_fe_done`; WARNING) |
+| 4ac, 4y | `python3 tools/lint/check-fe-ux-report.py --root .` (stesso `generated_by` in design e review; evidenza dei finding non verificabile; opt-in `ux_ui.enabled`; WARNING) |
+| 4z | `python3 tools/lint/check-functional-oracle-spec.py --root .` (spec di accettazione referenziata esistente, `kind` nella whitelist di 8; opt-in `fe_correctness.functional_oracle.enabled`; ERROR/WARNING) |
 
-**Trigger**: solo se `factory.config.yaml` contiene un blocco `vcs.branch_awareness` (top-level
-o `code_paths[i].vcs`). Assente → skip silenzioso (R.B10). **Severità**: WARNING (non blocca).
+Gli script applicano le regole di queste skill come sono scritte. Exit 0 sempre (il lint
+riporta, non blocca); `--strict` da' exit 1 se c'e' almeno un ERROR. `--root <path>` esegue
+su un'altra factory o su uno snapshot. Tutti gli altri check restano a lettura.
 
-1. Enum: `dispatch_gate ∈ {off, warn, block}`; `auto_align ∈ {off, propose}`; flag booleani.
-2. Se `preflight: true` O `dispatch_gate != off` O `drift_check: true` ma `enabled: false` →
-   WARNING `[Check 4ah] sotto-flag attivo con enabled: false (no-op, R.B10)`.
-3. Se `enabled: true` ma `vcs.mode ∈ {monorepo, external, none}` → INFO `[Check 4ah] degenere su mode <X>`.
-4. `.factory-branches.yaml` con target non in `code_paths[].name` → WARNING `[Check 4ah] target <X> non in code_paths`.
+Le regole dei Check 1, 3, 4 e 4au che variano per factory (campi obbligatori e raccomandati,
+severita' del layer, ID duplicati, scope sui soli aperti, orfani per raggiungibilita', campi data)
+si dichiarano nel blocco `lint:` di `factory.config.yaml`; senza blocco valgono quelle del master
+(`tools/lint/lint_comune.py`, `REGOLE_DEFAULT`). I check della sola factory si aggiungono in
+`tools/lint/checks_locali.py` (lista `CHECKS`, script relativo alla radice): il runner li esegue
+dopo i propri e l'upgrade non li tocca. La loro documentazione sta in
+`.claude/skills/references/lint-checks-locali/<check>.md` (stessa ragione: cartella che il master non ha).
 
-Read-only (coerente R.B7); solo WARNING/INFO; skip a blocco assente (R.B10).
+## Ordine di esecuzione consigliato
 
-## Check 4ai — Agent Infrastructure Integrity (WARNING, always-on)
-
-**Trigger**: sempre attivo — verifica l'integrità strutturale del layer agenti (`.claude/agents/`).
-**Severità**: WARNING — mai ERROR, mai `heal-eligible`. Non blocca il lint.
-**Audience**: maintainer che aggiungono, rinominano o rimuovono agenti, skill o comandi.
-
-### Algoritmo
-
-1. **Scopri tutti gli agenti**: Glob `.claude/agents/*.md`.
-2. Per ogni agente estrai:
-   - Frontmatter `tools: [...]` — lista tool dichiarati.
-   - Riferimenti a skill nel body: token preceduti da `vedi`, `` ` ``, o path esplicito `.claude/skills/<name>.md`.
-   - Riferimenti a comandi nel body: slash-command `/(<name>)` e path espliciti `.claude/commands/<name>.md`.
-3. **Check 4ai.1 — Tool name validation**:
-   - Whitelist tool validi per agenti Claude Code:
-     `{Read, Write, Edit, Glob, Bash, TodoWrite, Task, Grep, WebFetch, WebSearch,
-       Agent, SendMessage, Monitor, CronCreate, CronDelete, CronList, DesignSync,
-       EnterPlanMode, ExitPlanMode, EnterWorktree, ExitWorktree, NotebookEdit,
-       PushNotification, RemoteTrigger, TaskOutput, TaskStop}`.
-   - Ogni tool in `tools: [...]` **non in whitelist** → **WARNING `[4ai.1] agent-invalid-tool`**.
-4. **Check 4ai.2 — Skill reference validation**:
-   - Per ogni `<name>` estratto come riferimento a skill:
-     se `.claude/skills/<name>.md` **non esiste** → **WARNING `[4ai.2] agent-skill-missing`**.
-5. **Check 4ai.3 — Command reference validation**:
-   - Per ogni `<name>` estratto come riferimento a comando:
-     se `.claude/commands/<name>.md` **non esiste** → **WARNING `[4ai.3] agent-command-missing`**.
-
-### Invarianti
-
-- **Warning-only**: nessun ERROR — un riferimento pendente non blocca la factory (la skill o il
-  comando potrebbe essere in sviluppo / in-progress).
-- **Never heal-eligible**: la risoluzione richiede giudizio semantico (creare la skill/command
-  mancante o correggere il nome nel body dell'agente).
-- **Read-only**: legge solo `.claude/agents/`, `.claude/skills/`, `.claude/commands/`.
-- **Regex best-effort**: pattern text-search, non AST. False positive accettabili (allineato
-  alla soglia R.Q5). Solo token preceduti da `vedi`, o path espliciti `.claude/skills/<name>.md`
-  sono candidati — non ogni parola del body.
-- **Agent-name exclusion**: i nomi degli agenti (`.claude/agents/*.md` senza `.md`) NON sono
-  skill. Prima di emettere 4ai.2, escludere token che corrispondono a file esistenti in
-  `.claude/agents/`. Es.: `` `wiki-keeper` `` in un body è riferimento ad agente, non skill mancante.
-
-### Output format
-
-```
-## WARNING (igiene, mai heal-eligible)
-- [WARNING][agent-invalid-tool][4ai.1] .claude/agents/foo.md: tool 'TodoList' non in whitelist. Correggi il frontmatter tools:.
-- [WARNING][agent-skill-missing][4ai.2] .claude/agents/bar.md: referenzia skill 'my-draft-skill' ma .claude/skills/my-draft-skill.md non esiste.
-- [WARNING][agent-command-missing][4ai.3] .claude/agents/baz.md: referenzia comando /my-cmd ma .claude/commands/my-cmd.md non esiste.
-```
-
-### Numerazione
-
-«4ai» segue «4ah» (Branch Awareness config coherence, EP-034). Pattern allineato a Check 4ah
-(WARNING-only, always-on light, read-only). Non collide con alcun check esistente.
-
-### Cross-link
-
-4ai → `.claude/agents/` + `.claude/skills/` + `.claude/commands/` + `dispatch-policy.md` +
-PATTERN §2 (thin-agents-fat-skills).
-
-## Check 4aj — Model Registry Consistency (INFO, always-on)
-
-**Trigger**: solo se `factory.config.yaml.models.routing` è presente (Central Model Registry).
-**Severità**: INFO — non blocca il lint, non è `heal-eligible`. Audience: maintainer che
-aggiornano il model registry o aggiungono agenti.
-
-### Algoritmo
-
-1. Leggi `factory.config.yaml.models.routing`: estrai `tier_fast`, `tier_default`, `tier_deep`.
-   Costruisci l'insieme dei model ID tier: `{tier_fast, tier_default, tier_deep}`.
-2. Leggi `factory.config.yaml.models.overrides`: dizionario `{agent_name: model_id}`.
-   Questi override sono esplicitamente scelti — non vengono flaggati.
-3. Per ogni agente in `.claude/agents/*.md`:
-   - Estrai `model:` dal frontmatter.
-   - Se l'agente è in `models.overrides` → skip (override esplicito).
-   - Se il `model:` non corrisponde **esattamente** ad alcun tier value →
-     **INFO `[4aj] agent-model-not-in-registry`** (può essere shorthand o versione diversa).
-4. **Skip silenzioso** se `models.routing` non esiste → backward compat totale.
-
-### Invarianti
-
-- **INFO-only** — più lieve di WARNING. Non blocca mai. Non `heal-eligible` (la scelta del
-  modello richiede giudizio su costo/capacità).
-- **Read-only** — legge solo `factory.config.yaml` e frontmatter agenti.
-- **No-op senza registry**: factory che non usano il Central Model Registry non vedono mai 4aj.
-
-### Output format
-
-```
-## INFO (igiene)
-- [INFO][agent-model-not-in-registry][4aj] .claude/agents/orchestrator.md: model 'claude-haiku-4-5' non corrisponde a nessun tier value (tier_fast=claude-haiku-4-5-20251001, tier_default=claude-sonnet-4-6, tier_deep=claude-opus-4-8). Possibile shorthand o versione diversa. Verifica o aggiorna il registry.
-```
-
-### Numerazione
-
-«4aj» segue «4ai» nella serie alfanumerica. INFO-only (più lieve di WARNING — primo uso
-del livello INFO come livello autonomo, analogo a Check 4ag §INFO > 180 gg).
-
-### Cross-link
-
-4aj → `factory.config.yaml.models` (Central Model Registry v2.27) + PATTERN §29.2 +
-`.claude/agents/` (scope) + `dispatch-policy.md §8` (tier slug table).
-
-## Log entry
-
-Append a `wiki/log.md` secondo `wiki-log-entry` (template `lint`).
+0. `tools/lint/run-deterministic.py` — i check della tabella qui sopra, in un colpo
+1. Check 1 + `lint-checks-wiki-structure.md` — struttura, wikilink, 4ag/4af/4an
+2. Check 2 + `lint-checks-citation.md` — citazioni, citation audit, output report
+3. Check 3 + `lint-checks-kanban.md` — kanban integrità, 4g/4b/4m
+4. Check 4 (coerenza wiki ↔ kanban, corpo kanban)
+5. `lint-checks-governance.md` — 4v/4w/4x/4al/4am (sempre)
+6. `lint-checks-agent-qa.md` — 4ad/4ae/4ai/4aj (sempre)
+7. `lint-checks-config.md` — 4c/4d/4e/4f/4ah/4ak (se flag config attivi)
+8. `lint-checks-fe-quality.md` — 4n/4o/4p/4ac/4y/4ao (se flag FE attivi)
+9. `lint-checks-compression.md` — 4s/4u/4aa/4ab/4ab-bis (se compression attivo)
+10. `lint-checks-oracle-analytics.md` — 4z/4q/4r (se oracle/analytics attivi)
+11. `lint-checks-agent-fleet.md` — 4at (sempre) + 4ap (se `refactor_agent_skills.enabled`)
