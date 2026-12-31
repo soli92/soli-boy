@@ -1,49 +1,53 @@
-// EP-021 — Quick theme toggle in app header (prototype parity).
-// Cycles cyberpunk ↔ 90s-party; "dark" stays in Settings RadioGroup only.
+// Cambio tema rapido, sempre disponibile nella shell: menu con i 12 temi SoliDS.
+// La scelta estesa, con la stessa lista, sta in Impostazioni → Aspetto.
 
-import type { UiTheme } from "./useTheme";
-
-/** Temi esposti nel toggle rapido header (allineato al prototipo EP-020). */
-export const QUICK_TOGGLE_THEMES = ["cyberpunk", "90s-party"] as const;
-export type QuickToggleTheme = (typeof QUICK_TOGGLE_THEMES)[number];
-
-const THEME_LABELS: Record<QuickToggleTheme, string> = {
-  cyberpunk: "CYBERPUNK",
-  "90s-party": "90S PARTY",
-};
-
-const THEME_NEXT: Record<QuickToggleTheme, QuickToggleTheme> = {
-  cyberpunk: "90s-party",
-  "90s-party": "cyberpunk",
-};
-
-/** Normalizza un tema UI al pair del quick toggle (dark → cyberpunk). */
-export function toQuickToggleTheme(theme: UiTheme): QuickToggleTheme {
-  return theme === "90s-party" ? "90s-party" : "cyberpunk";
-}
+import { Palette } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ThemeSwatch } from "./ThemeSwatch";
+import { UI_THEMES, UI_THEME_LABELS, type UiTheme } from "./useTheme";
 
 export interface ThemeSwitcherProps {
   theme: UiTheme;
   onThemeChange: (next: string) => void;
+  /** Mostra il nome del tema accanto all'icona (rail estesa). */
+  showLabel?: boolean;
 }
 
-export function ThemeSwitcher({ theme, onThemeChange }: ThemeSwitcherProps) {
-  const current = toQuickToggleTheme(theme);
-  const next = THEME_NEXT[current];
-
+export function ThemeSwitcher({ theme, onThemeChange, showLabel = false }: ThemeSwitcherProps) {
+  const label = UI_THEME_LABELS[theme];
   return (
-    <button
-      type="button"
-      className="theme-switcher"
-      onClick={() => onThemeChange(next)}
-      aria-label={`Tema corrente: ${THEME_LABELS[current]}. Clicca per passare a ${THEME_LABELS[next]}`}
-    >
-      <span className="theme-dot" aria-hidden="true" />
-      <span>{THEME_LABELS[current]}</span>
-      <span className="theme-switcher-sep" aria-hidden="true">
-        ↔
-      </span>
-      <span>{THEME_LABELS[next]}</span>
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant={showLabel ? "outline" : "ghost"}
+          size={showLabel ? "default" : "icon"}
+          className={showLabel ? "theme-switcher h-12 w-full justify-start" : "theme-switcher size-12"}
+          aria-label={`Tema: ${label}. Cambia tema`}
+        >
+          <Palette aria-hidden="true" />
+          {showLabel && <span className="truncate">{label}</span>}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel>Tema</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={theme} onValueChange={onThemeChange}>
+          {UI_THEMES.map((t) => (
+            <DropdownMenuRadioItem key={t} value={t}>
+              <span className="flex-1">{UI_THEME_LABELS[t]}</span>
+              <ThemeSwatch theme={t} className="size-6" />
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

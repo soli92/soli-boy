@@ -62,7 +62,7 @@ export interface VideoSettings {
 // gives a predictable "medium" size on first load without relying on container layout.
 // User can always adjust. "auto" was unpredictable on mobile first-load.
 export const DEFAULT_VIDEO_SETTINGS: VideoSettings = {
-  scale: 2,
+  scale: "auto",
   aspect: "original",
   filter: "nearest",
 };
@@ -214,15 +214,15 @@ export function videoSettingsToContainerStyle(
 ): CSSProperties {
   const style: CSSProperties = {};
   if (s.scale === "auto") {
+    // Riempie il riquadro; `.sb-screen` (styles/app.css) la limita in base
+    // all'altezza disponibile, così comandi e tasti virtuali restano visibili.
     style.width = "100%";
-    // Cap a 480px (3× risoluzione nativa GBA 160px) per evitare un viewport di
-    // gioco gigante su schermi desktop larghi in modalità "auto".
-    style.maxWidth = "480px";
   } else {
     style.width = `${s.scale * BASE_VIEWPORT_WIDTH_PX}px`;
   }
   if (s.aspect === "4:3") {
     style.aspectRatio = "4 / 3";
+    (style as Record<string, string>)["--sb-screen-ratio"] = "1.3333";
   } else if (s.aspect === "original") {
     // Imposta aspect-ratio esplicito sul contenitore così l'altezza non collassa
     // a zero quando il contenuto è posizionato in assoluto (canvas-host absolute).

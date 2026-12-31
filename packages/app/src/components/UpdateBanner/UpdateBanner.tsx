@@ -21,6 +21,7 @@
 import { useState, type ReactElement } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { useUpdater } from "./useUpdater";
 
 /**
@@ -65,31 +66,24 @@ export function UpdateBanner(): ReactElement | null {
       aria-live="polite"
       aria-atomic="true"
       data-testid="sb-update-banner"
-      // z-index: fallback numerico (50) se il token `--sd-z-toast` non è
-      // ancora definito nel theme solids — l'overlay resta sopra il layout.
-      className="fixed top-0 inset-x-0 z-[var(--sd-z-toast,50)] rounded-none border-b"
+      className="fixed top-0 inset-x-0 z-50 rounded-none border-0 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] shadow-md"
     >
       {(phase === "available" || phase === "progress") && (
         <>
           <AlertTitle>
-            <i className="ti ti-refresh" aria-hidden="true" />{" "}
             {phase === "available" ? UPDATE_LABELS.available : UPDATE_LABELS.downloading}
           </AlertTitle>
           {phase === "progress" && progress !== undefined && (
             <AlertDescription>
               <div
-                className="flex items-center gap-2"
-                aria-label={`Download ${Math.round(progress.percent)}%`}
+                className="flex items-center gap-3"
               >
-                <progress
+                <Progress
                   value={Math.round(progress.percent)}
-                  max={100}
-                  aria-valuenow={Math.round(progress.percent)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  style={{ width: "100%" }}
+                  aria-label={UPDATE_LABELS.downloading}
+                  className="flex-1"
                 />
-                <span className="text-xs text-muted-foreground" aria-hidden="true">
+                <span className="sd-type-label-medium" aria-hidden="true">
                   {Math.round(progress.percent)}%
                 </span>
               </div>
@@ -101,14 +95,13 @@ export function UpdateBanner(): ReactElement | null {
       {phase === "downloaded" && (
         <>
           <AlertTitle>
-            <i className="ti ti-circle-check" aria-hidden="true" />{" "}
             {UPDATE_LABELS.downloaded}
           </AlertTitle>
           <AlertDescription>
             <div className="flex gap-2 mt-2">
               <Button
                 type="button"
-                size="sm"
+                className="h-11"
                 onClick={quitAndInstall}
                 aria-label={UPDATE_LABELS.restartCta}
                 data-testid="sb-update-restart-btn"
@@ -118,7 +111,7 @@ export function UpdateBanner(): ReactElement | null {
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                className="h-11"
                 onClick={() => setDismissed(true)}
                 aria-label={UPDATE_LABELS.laterCta}
               >
@@ -131,7 +124,6 @@ export function UpdateBanner(): ReactElement | null {
 
       {phase === "error" && (
         <AlertDescription role="alert">
-          <i className="ti ti-alert-circle" aria-hidden="true" />{" "}
           {UPDATE_LABELS.error}
           {errorMessage ? `: ${errorMessage}` : ""}
         </AlertDescription>

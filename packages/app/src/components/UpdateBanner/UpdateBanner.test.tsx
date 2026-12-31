@@ -227,10 +227,10 @@ describe("UpdateBanner — rendering per fase (TSK-057)", () => {
     render(<UpdateBanner />);
     expect(screen.getByText(UPDATE_LABELS.downloading)).toBeInTheDocument();
     expect(screen.getByText("65%")).toBeInTheDocument();
-    // Elemento <progress> con value corretto
+    // Barra di avanzamento con valore corretto
     const progressEl = screen.getByRole("progressbar");
     expect(progressEl).toBeInTheDocument();
-    expect(progressEl).toHaveAttribute("value", "65");
+    expect(progressEl).toHaveAttribute("aria-valuenow", "65");
     spy.mockRestore();
   });
 

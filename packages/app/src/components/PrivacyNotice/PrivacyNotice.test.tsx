@@ -107,10 +107,11 @@ describe("PrivacyNotice — section variant (TSK-069, sempre disponibile)", () =
     expect(onAcknowledge).not.toHaveBeenCalled();
   });
 
-  it("cita ADR-002 nella nota di chiusura per giustificare il claim on-device", () => {
+  it("chiude ribadendo che i dati non sono condivisi, senza riferimenti interni", () => {
     render(<PrivacyNotice variant="section" />);
     const section = screen.getByTestId("sb-privacy-section");
-    expect(section).toHaveTextContent(/ADR-002/);
+    expect(section).toHaveTextContent(/nessuna parte dei tuoi dati di gioco viene condivisa/i);
+    expect(section).not.toHaveTextContent(/ADR-/);
   });
 
   it("ha un heading distinto dal banner (id non collide)", () => {

@@ -19,6 +19,7 @@
 
 import type { ReactElement } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const HEADING = "Legale: nessuna ROM protetta";
@@ -72,10 +73,11 @@ export function StoreComplianceNotice({
       data-testid="sb-store-compliance-section"
       className={cn(
         tone === "warning" &&
-          "border-amber-500/60 bg-amber-500/10 text-foreground [&>svg]:text-amber-600",
+          "border-sd-warning-text bg-surface-container-low [&>svg]:text-sd-warning-text",
         className,
       )}
     >
+      <ShieldAlert className="size-5" aria-hidden="true" />
       {!headingHidden && (
         <AlertTitle id={headingId}>{HEADING}</AlertTitle>
       )}
@@ -87,12 +89,11 @@ export function StoreComplianceNotice({
           role="note"
           aria-label="Avviso conformità store: no-ROM protette"
         >
-          <i className="ti ti-shield-lock" aria-hidden="true" />{" "}
           {STORE_COMPLIANCE_NOTICE_TEXT}
         </p>
         <p>{STORE_COMPLIANCE_NOTICE_DETAIL}</p>
         <p>
-          <i className="ti ti-info-circle" aria-hidden="true" /> Per le pratiche
+          Per le pratiche
           di gestione dati on-device consulta la sezione{" "}
           <strong>Privacy: tutto resta sul tuo dispositivo</strong> qui sotto.
         </p>

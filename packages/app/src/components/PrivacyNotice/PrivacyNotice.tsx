@@ -4,10 +4,9 @@
 // Il contratto pubblico (props, testid, aria-labelledby, testi esportati)
 // resta invariato: cambia solo il markup di rendering.
 //
-// - `variant="banner"` (default): overlay fixed sopra l'app finché l'utente
-//   non clicca "Ho capito". Ancorato in basso, full-width, sopra il layout.
-//   Aria `role="region"` (non `role="alert"`: contenuto informativo non
-//   urgente) con `aria-labelledby` per essere riconoscibile da assistive tech.
+// - `variant="banner"` (default): avviso di primo avvio finché l'utente non clicca
+//   "Ho capito". Sta nella fascia bassa della shell, nel flusso: non copre mai
+//   comandi o contenuti. `role="region"`, non "alert": non è urgente.
 //
 // - `variant="section"`: sezione informativa SEMPRE consultabile in Settings
 //   e nella tab Info & Privacy. Non dismissibile, niente call-to-action.
@@ -22,6 +21,7 @@ import type { ReactElement } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const HEADING = "Privacy: tutto resta sul tuo dispositivo";
@@ -70,15 +70,15 @@ export interface PrivacyNoticeProps {
 }
 
 /** Lista dei punti privacy (markup condiviso fra banner e sezione). */
-function PointList(): ReactElement {
+function PointList({ className }: { className?: string }): ReactElement {
   return (
     <ul
-      className="space-y-2 text-sm text-muted-foreground"
+      className={cn("m-0 grid list-none gap-x-6 gap-y-1 p-0", className)}
       aria-label="Punti informativa privacy"
     >
       {PRIVACY_NOTICE_POINTS.map((p) => (
         <li key={p} className="flex items-start gap-2">
-          <i className="ti ti-shield-check mt-0.5 shrink-0" aria-hidden="true" />
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
           <span>{p}</span>
         </li>
       ))}
@@ -110,19 +110,18 @@ export function PrivacyNotice({
                 ma qui il livello di heading conta (screen reader outline). */}
             <h2
               id={headingId}
-              className="font-semibold leading-none tracking-tight"
+              className="sd-type-title-large m-0"
             >
               {HEADING}
             </h2>
           </CardHeader>
         )}
-        <CardContent className="text-sm text-muted-foreground space-y-3">
-          <PointList />
-          <p className="text-xs" role="note">
-            <i className="ti ti-info-circle" aria-hidden="true" /> Questa app è
-            progettata per funzionare interamente sul tuo dispositivo (vedi
-            ADR-002 §Conseguenze). Nessuna parte dei tuoi dati di gioco viene
-            condivisa con noi o con terze parti.
+        <CardContent className={cn("flex flex-col gap-4 text-on-surface-variant", headingHidden && "pt-4")}>
+          <PointList className="gap-y-2" />
+          <p className="m-0" role="note">
+            Questa app è progettata per funzionare interamente sul tuo
+            dispositivo. Nessuna parte dei tuoi dati di gioco viene condivisa
+            con noi o con terze parti.
           </p>
         </CardContent>
       </Card>
@@ -138,22 +137,19 @@ export function PrivacyNotice({
       aria-labelledby={headingHidden ? undefined : headingId}
       data-testid="sb-privacy-banner"
       className={cn(
-        // z-index: fallback numerico (50) se il token `--sd-z-toast` non è
-        // ancora definito nel theme solids — l'overlay resta sopra il layout.
-        "fixed bottom-0 inset-x-0 z-[var(--sd-z-toast,50)] rounded-none border-t",
+        "max-h-[45dvh] overflow-y-auto rounded-none border-0 border-b border-outline-variant bg-surface-container-high px-4 py-3 medium:px-6",
         className,
       )}
     >
       {!headingHidden && (
         <AlertTitle id={headingId}>{HEADING}</AlertTitle>
       )}
-      <AlertDescription className="space-y-3">
-        <PointList />
+      <AlertDescription className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
+        <PointList className="sd-type-body-small expanded:grid-cols-2" />
         <Button
           type="button"
-          size="sm"
+          className="h-11 shrink-0"
           onClick={() => onAcknowledge?.()}
-          aria-label={PRIVACY_ACK_LABEL}
         >
           {PRIVACY_ACK_LABEL}
         </Button>

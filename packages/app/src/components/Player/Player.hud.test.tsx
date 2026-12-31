@@ -314,7 +314,7 @@ describe("TSK-104 AC3 — A11y attributi ARIA: struttura post-TSK-103 (proxy DOM
     await screen.findByRole("button", { name: /pausa/i });
     fireEvent.click(screen.getByRole("button", { name: /pausa/i }));
     const overlay = await screen.findByTestId("pause-overlay");
-    expect(overlay).toHaveTextContent("⏸");
+    expect(overlay.querySelector("svg")).toBeInTheDocument();
   });
 });
 

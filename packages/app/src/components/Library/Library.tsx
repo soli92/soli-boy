@@ -4,18 +4,8 @@
 // segnaposto coerente col DS (.sb-art con iniziale del titolo); controllo
 // per caricare una cover dall'utente (file input image/*) → setCover →
 // refresh della tile. Nessun fetch esterno (US-033 privacy on-device).
-// UI su classi solids.
-// TSK-046 — Logo Soli-boy nell'header della Library (US-039 / EP-010).
-// Variante scelta: HORIZONTAL (a colori del brand) importata come URL via Vite
-// e renderizzata come <img>. Motivazione: <img> isola il documento SVG e NON
-// eredita `currentColor` dal CSS host (perderemmo l'inchiostro su qualunque
-// tema), quindi la variante mono renderebbe nero opaco illeggibile su temi
-// scuri (es. `dark`, `90s-party`). La horizontal mantiene i colori del brand
-// ed è leggibile su qualsiasi tema. Una versione theme-adaptive via inline
-// SVG/svgr resta possibile miglioramento futuro (gap chiuso con opzione
-// zero-dep — niente nuove dipendenze npm). Vedi gap svg-react-import-strategy.
+// UI su componenti SoliDS. Il logo sta nella shell (AppShell), non qui.
 
-import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 // TSK-147 (US-096 / EP-020) — search input + platform chips migrati alle
 // primitive solids/shadcn: Input + Label per la ricerca, ToggleGroup (Radix)
@@ -27,13 +17,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-// TSK-146 (EP-020 Wave B partition 1) — migrazione GameTile grid → primitive solids
-// (Card + Badge + Button) e grid container su utility Tailwind. Le classi
-// `.sb-art` + `.a-1..a-5` restano (accent color ramps app-specific, non in solids).
-// Vedi wiki/design/ep020-design-brief.md.
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 // TSK-148 (US-096 / EP-020) — RemoveRomConfirmDialog migrato a Radix AlertDialog.
 // TSK-156 (EP-020 Wave D) — SaveStatePanel delete dialog migrato ad AlertDialog.
 // Il ruolo ARIA passa da "dialog" a "alertdialog": più corretto per una
@@ -51,21 +45,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import logoUrl from "../../assets/soliboy-logo-horizontal.svg";
+import { ImagePlus, LibraryBig, Search, SearchX, Trash2 } from "lucide-react";
 import type { Platform } from "../../domain/types";
 import type { CoverPort, StoragePort } from "../../storage/port";
 import type { RomMeta, RomRecord } from "../../storage/types";
-
-// TSK-046 — stile inline per il logo header. Non possiamo applicare la classe
-// `.sb-logo` esistente in solids-theme.css (è scoped per il box 34x34 del
-// brand mark, in conflitto con la ratio 680x240 dell'asset orizzontale).
-// solids-theme.css è fuori scope per questo TSK. Usiamo classe dedicata
-// `sb-app-logo` (no CSS associato → tutta la dimensione via inline style).
-const LOGO_STYLE: CSSProperties = {
-  height: "2rem",
-  width: "auto",
-  display: "block",
-};
 
 export interface LibraryProps {
   /**
@@ -113,6 +96,18 @@ const PLATFORM_LABELS: Record<PlatformFilter, string> = {
 
 /** Ordine canonico dei chip (GB e GBC condividono il chip GB-GBC della spec). */
 const PLATFORM_ORDER: Platform[] = ["GB", "GBC", "GBA", "ARCADE"];
+
+/** Tono del segnaposto: distingue a colpo d'occhio la piattaforma. */
+const PLATFORM_TONE: Record<Platform, string> = {
+  GB: "bg-primary-container text-primary-container-foreground",
+  GBC: "bg-tertiary-container text-tertiary-container-foreground",
+  GBA: "bg-secondary text-secondary-foreground",
+  ARCADE: "bg-inverse text-inverse-foreground",
+};
+
+/** Colonne: 2 su telefono, 3 da 600px, 4 da 768px, 5 da 1200px, 6 da 1600px. */
+const GRID =
+  "grid grid-cols-2 gap-3 medium:grid-cols-3 md:max-large:grid-cols-4 large:grid-cols-5 large:gap-4 extra-large:grid-cols-6";
 
 export function Library({ storage, onSelect, activeRomId, onBeforeRemove }: LibraryProps) {
   // TSK-075 — la Library lista i **metadati** (senza fileBlob). Sul NativeFsAdapter
@@ -244,65 +239,64 @@ export function Library({ storage, onSelect, activeRomId, onBeforeRemove }: Libr
     }
   }, [pendingRemove, roms, onBeforeRemove, storage]);
 
-  // TSK-046 — Header della Library con logo brand. Renderizzato in tutti gli
-  // stati (error/loading/empty/populated) per coerenza branding. L'alt="Soli-boy"
-  // fornisce l'accessible name all'<img> (role=img); l'alt NON è testo nodale
-  // → non interferisce con getByText() degli e2e/test esistenti.
-  const header = (
-    <header className="flex items-center gap-3">
-      <img src={logoUrl} alt="Soli-boy" className="sb-app-logo" style={LOGO_STYLE} />
-    </header>
-  );
-
   if (error !== null)
     return (
-      <section aria-label="Libreria giochi" className="flex flex-col gap-3">
-        {header}
-        <p className="text-xs text-muted-foreground" role="alert">
+      <section aria-label="Libreria giochi">
+        <p className="sd-type-body-medium m-0 rounded-corner-md bg-destructive-container p-4 text-destructive-container-foreground" role="alert">
           {error}
         </p>
       </section>
     );
   if (roms === null)
     return (
-      <section aria-label="Libreria giochi" className="flex flex-col gap-3">
-        {header}
-        <p className="text-xs text-muted-foreground">Caricamento libreria…</p>
+      <section aria-label="Libreria giochi" aria-busy="true">
+        <p className="sr-only">Caricamento libreria…</p>
+        <div className={GRID} aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="aspect-[4/5] rounded-corner-md" />
+          ))}
+        </div>
       </section>
     );
   if (roms.length === 0)
     return (
-      <section aria-label="Libreria giochi" className="flex flex-col gap-3">
-        {header}
-        <p className="text-xs text-muted-foreground">Nessun gioco. Carica una ROM per iniziare.</p>
+      <section aria-label="Libreria giochi" className="flex">
+        <Empty className="bg-surface-container-low">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <LibraryBig aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>La libreria è vuota</EmptyTitle>
+            <EmptyDescription>Nessun gioco. Carica una ROM per iniziare.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       </section>
     );
 
   return (
-    <section aria-label="Libreria giochi" className="flex flex-col gap-3">
-      {header}
-      {/* TSK-147 — search + filter migrati a Input/Label + ToggleGroup Radix */}
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex flex-col gap-1 min-w-[220px] flex-1">
+    <section aria-label="Libreria giochi" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 medium:flex-row medium:items-center">
+        <div className="relative min-w-0 flex-1">
           <Label htmlFor="library-search" className="sr-only">
             Cerca per titolo
           </Label>
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-on-surface-variant"
+            aria-hidden="true"
+          />
           <Input
             id="library-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cerca per titolo…"
+            className="pl-12"
           />
         </div>
 
         {/*
-          Radix ToggleGroup type="single": onValueChange riceve "" quando
-          l'utente clicca l'item attivo (deselect). Preserviamo la semantica
-          radiogroup precedente (esattamente uno selezionato) ignorando i
-          valori vuoti — così "Tutte" resta sempre l'idle state canonico e
-          non si scopre uno stato "nessun filtro esplicito" non gestito da
-          `filtered` (che presume PlatformFilter valido).
+          Radix ToggleGroup type="single": onValueChange riceve "" quando si preme
+          l'item già attivo. Ignoriamo il valore vuoto: un filtro è sempre attivo.
         */}
         <ToggleGroup
           type="single"
@@ -311,13 +305,13 @@ export function Library({ storage, onSelect, activeRomId, onBeforeRemove }: Libr
             if (v) setPlatform(v as PlatformFilter);
           }}
           aria-label="Filtra per piattaforma"
-          className="flex-wrap justify-start gap-2"
+          className="w-full medium:w-fit [&>*]:flex-1"
         >
-          <ToggleGroupItem value={ALL} aria-label={PLATFORM_LABELS.ALL}>
+          <ToggleGroupItem value={ALL} aria-label={PLATFORM_LABELS.ALL} className="h-12">
             {PLATFORM_LABELS.ALL}
           </ToggleGroupItem>
           {availablePlatforms.map((p) => (
-            <ToggleGroupItem key={p} value={p} aria-label={PLATFORM_LABELS[p]}>
+            <ToggleGroupItem key={p} value={p} aria-label={PLATFORM_LABELS[p]} className="h-12">
               {PLATFORM_LABELS[p]}
             </ToggleGroupItem>
           ))}
@@ -325,27 +319,24 @@ export function Library({ storage, onSelect, activeRomId, onBeforeRemove }: Libr
       </div>
 
       {coverError !== null && (
-        <p className="text-xs text-muted-foreground" role="alert">
+        <p className="sd-type-body-medium m-0 rounded-corner-md bg-destructive-container p-4 text-destructive-container-foreground" role="alert">
           {coverError}
         </p>
       )}
 
       {filtered.length === 0 ? (
-        <p className="text-xs text-muted-foreground" role="status">
-          Nessun risultato per i filtri selezionati.
-        </p>
+        <Empty role="status">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SearchX aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyDescription>Nessun risultato per i filtri selezionati.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
-        // TSK-146 — grid su utility Tailwind (era .sb-grid)
-        // TSK-172 (US-108 / EP-022) — aggiunto step intermedio `md:grid-cols-4`
-        // per eliminare il salto brusco 3→5 colonne a 1024px sui viewport tablet
-        // (768–1023px). Progressione: 2 (mobile) → 3 (sm ≥640) → 4 (md ≥768) →
-        // 5 (lg ≥1024). Vedi audit EP-022 finding P2-07.
-        <ul
-          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 list-none p-0 m-0"
-          aria-label="Risultati libreria"
-        >
+        <ul className={cn(GRID, "m-0 list-none p-0")} aria-label="Risultati libreria">
           {filtered.map((rom) => (
-            <li key={rom.id}>
+            <li key={rom.id} className="min-w-0">
               <GameTile
                 rom={rom}
                 isActive={activeRomId !== undefined && rom.id === activeRomId}
@@ -390,7 +381,7 @@ export function Library({ storage, onSelect, activeRomId, onBeforeRemove }: Libr
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground"
               onClick={() => void handleRemoveConfirm()}
             >
               Rimuovi
@@ -402,36 +393,9 @@ export function Library({ storage, onSelect, activeRomId, onBeforeRemove }: Libr
   );
 }
 
-// TSK-147 (US-096 / EP-020) — PlatformChip rimosso: sostituito da
-// <ToggleGroupItem> di Radix (semantica group + aria-pressed).
-
-// TSK-039 — tile gioco con copertina (US-009).
-// TSK-146 (EP-020) — migrazione a primitive solids (Card + Badge + Button).
-// Struttura: `<Card>` (era `<article>.sd-card.sb-tile`) contiene
-//   1. uno `<span>.sb-art` con <img> (coverBlob presente) o segnaposto
-//      (iniziale del titolo, .sb-art a-1..a-5: accent color ramps app-specific
-//      MANTENUTE — non forniti dal DS solids);
-//   2. un `<Button variant="ghost">` di selezione (era `<button>.sb-game`).
-//      L'accessible name deve restare "titolo platform" (es. "tetris GB")
-//      per compat con gli e2e (player-hud-oracle.e2e.ts, privacy-audit.e2e.ts,
-//      mobile-touch.e2e.ts, ep017/ep019 e2e). Il testo visibile è il solo
-//      titolo; l'accessible name viene forzato via `aria-label` per riprodurre
-//      il contract precedente senza esporre il badge platform dentro il button
-//      (che sarebbe HTML non conforme — Badge è un <div>, flow content). Il
-//      Badge platform vive OUTSIDE del button (design pattern del brief EP-020).
-//   3. un `<Badge variant="outline">` per la piattaforma;
-//   4. se attiva, un `<Badge variant="default">` "In gioco";
-//   5. un `<Button variant="destructive">` di rimozione (era `.sb-btn.sb-danger.sb-tile-remove`);
-//   6. un `<label>` con file input image/* per caricare una nuova copertina.
-//
-// A11y:
-// - L'immagine ha `alt={rom.title}` quando informativa (TSK-039).
-// - Il placeholder ha `aria-hidden="true"`: l'iniziale è puramente decorativa,
-//   il titolo è già esposto come testo nel button + `aria-label`.
-// - L'input file è etichettato con "Cambia copertina di <titolo>".
-// - Bordo attivo: `ring-2 ring-primary ring-offset-2` (Tailwind, sostituisce
-//   la vecchia regola `.sb-tile.sb-tile-active` di app-extra.css). L'attributo
-//   `data-active` è mantenuto per test/observability.
+// Tile gioco (US-009): la copertina è il bersaglio principale. Il pulsante di
+// selezione si estende su tutta la tile (`after:inset-0`), copertina e rimozione
+// restano sopra di esso. L'accessible name del pulsante è "titolo piattaforma".
 
 interface GameTileProps {
   rom: RomMeta;
@@ -474,107 +438,92 @@ function GameTile({ rom, isActive = false, onSelect, onCoverChange, onRemove }: 
 
   return (
     <Card
+      variant="filled"
       className={cn(
-        "transition-shadow hover:shadow-md",
-        isActive && "ring-2 ring-primary ring-offset-2",
+        "motion-m3 relative flex h-full flex-col overflow-hidden",
+        isActive && "outline-2 outline-offset-2 outline-primary outline-solid",
       )}
       data-active={isActive ? "true" : "false"}
       data-testid={`sb-tile-${rom.id}`}
     >
-      <CardContent className="p-0 flex flex-col">
-        <span className="sb-art a-1">
-          {rom.coverBlob && coverUrl ? (
-            <img
-              src={coverUrl}
-              alt={rom.title}
-              className="sb-cover-img"
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                borderRadius: "inherit",
-              }}
-            />
-          ) : (
-            <span aria-hidden="true">{initial}</span>
-          )}
-        </span>
+      <span
+        className={cn(
+          "sb-art flex aspect-square w-full items-center justify-center overflow-hidden",
+          PLATFORM_TONE[rom.platform],
+        )}
+      >
+        {rom.coverBlob && coverUrl ? (
+          <img src={coverUrl} alt={rom.title} className="size-full object-cover" />
+        ) : (
+          <span className="sd-type-display-large" aria-hidden="true">
+            {initial}
+          </span>
+        )}
+      </span>
+      {isActive && (
+        <Badge
+          variant="default"
+          className="absolute left-2 top-2"
+          data-testid="sb-tile-in-game-badge"
+        >
+          In gioco
+        </Badge>
+      )}
 
-        <div className="flex flex-col gap-1 p-3">
-          <Button
-            variant="ghost"
-            className="text-left justify-start h-auto p-0 font-semibold text-sm whitespace-normal"
-            onClick={onSelect}
-            data-testid={`sb-select-rom-${rom.id}`}
-            // TSK-146: l'accessible name è forzato via `aria-label` perché il
-            // Badge platform vive fuori dal button (design EP-020) — gli e2e
-            // esistenti fanno `getByRole("button", { name: "<titolo> <platform>" })`
-            // (es. player-hud-oracle.e2e.ts:87 "tetris GB",
-            // ep019-rtc.e2e.ts:520 "synthetic-mbc3-rtc GB",
-            // mobile-touch.e2e.ts:42 "test GB"). aria-label sovrascrive il
-            // testo del figlio ai fini dell'accessible name.
-            aria-label={`${rom.title} ${rom.platform}`}
-          >
-            {rom.title}
-          </Button>
-
-          <div className="flex items-center gap-1.5">
-            <Badge variant="outline" className="text-xs">
-              {rom.platform}
-            </Badge>
-            {isActive && (
-              <Badge
-                variant="default"
-                className="text-xs"
-                data-testid="sb-tile-in-game-badge"
-              >
-                In gioco
-              </Badge>
-            )}
+      <div className="flex flex-1 flex-col gap-1 p-3 pb-1">
+        <button
+          type="button"
+          className="sd-type-title-small m-0 line-clamp-2 cursor-pointer border-0 bg-transparent p-0 text-left text-on-surface [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-corner-md after:content-[''] hover:after:bg-on-surface/8 focus-visible:after:shadow-[inset_0_0_0_3px_var(--ring)]"
+          onClick={onSelect}
+          data-testid={`sb-select-rom-${rom.id}`}
+          aria-label={`${rom.title} ${rom.platform}`}
+          title={rom.title}
+        >
+          {rom.title}
+        </button>
+        <div className="mt-auto flex items-center justify-between">
+          <span className="sd-type-label-medium text-on-surface-variant">{rom.platform}</span>
+          <div className="relative z-10 -mr-2 flex">
+            {/* L'accessible name dell'input porta il titolo: ripeterlo come testo
+                lo duplicherebbe nel DOM. */}
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className="size-11 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-solid"
+              title="Cambia copertina"
+            >
+              <label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  aria-label={`Cambia copertina di ${rom.title}`}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) onCoverChange(f);
+                    // Reset: riselezionare lo stesso file rilancia onChange.
+                    e.target.value = "";
+                  }}
+                />
+                <ImagePlus aria-hidden="true" />
+              </label>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11"
+              onClick={onRemove}
+              aria-label={`Rimuovi ${rom.title} dalla libreria`}
+              title="Rimuovi"
+              data-testid={`sb-remove-rom-${rom.id}`}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
           </div>
         </div>
-
-        <Button
-          variant="destructive"
-          size="sm"
-          className="m-2 mt-0"
-          onClick={onRemove}
-          aria-label={`Rimuovi ${rom.title} dalla libreria`}
-          data-testid={`sb-remove-rom-${rom.id}`}
-        >
-          Rimuovi
-        </Button>
-
-        {/*
-          Controllo upload: l'accessible name è fornito esclusivamente via
-          `aria-label` per evitare di duplicare il testo del titolo nel DOM (che
-          romperebbe gli e2e basati su `getByText(title)` con strict mode).
-          Il label visibile generico "Copertina" è sufficiente: il contesto
-          della tile fornisce l'associazione visuale alla ROM specifica.
-        */}
-        <label className="sb-cover-upload">
-          <input
-            type="file"
-            accept="image/*"
-            aria-label={`Cambia copertina di ${rom.title}`}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) onCoverChange(f);
-              // Reset value così re-selezionare lo stesso file rilancia onChange.
-              e.target.value = "";
-            }}
-          />
-          <span className="sb-cover-upload-label" aria-hidden="true">
-            Copertina
-          </span>
-        </label>
-      </CardContent>
+      </div>
     </Card>
   );
 }
-
-// TSK-148 (US-096 / EP-020) — `RemoveRomConfirmDialog` rimosso: sostituito
-// dalla primitiva Radix `AlertDialog` (vedi render principale di `Library`).
-// La primitiva copre nativamente: Portal, focus trap, gestione Esc, overlay
-// backdrop, ruolo ARIA `alertdialog`. Le classi inline `sb-dialog` /
-// `sb-dialog-backdrop` restano usate in `SaveStatePanel.tsx` (delete save state).

@@ -5,7 +5,7 @@
 //
 // Visibile solo su touch device (`window.matchMedia('(pointer: coarse)')`).
 // `aria-hidden="true"`: elemento puramente touch, non nel tab order.
-// Stile via token solids (CSS custom properties, classi sb-/sd-).
+// Aspetto: ruoli SoliDS. Posizione e misura dei tasti: styles/app.css.
 // Persistenza config via ConfigPort (store `config`, chiave `touch-overlay`).
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,6 +13,15 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  SlidersHorizontal,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useHaptics } from "./useHaptics";
 import type { Core } from "../../domain/types";
 import type { InputMapping } from "../../domain/input-mapping";
@@ -24,43 +33,36 @@ import {
   type TouchOverlayConfig,
 } from "./useTouchOverlayConfig";
 
-/** TSK-155 (EP-020) — stile visivo D-pad su Tailwind; posizionamento in solids-theme.css */
-const DPAD_BTN_VISUAL =
-  "flex items-center justify-center text-xl cursor-pointer select-none touch-none bg-[var(--sd-color-bg-elevated)] border border-[var(--sd-color-border-strong)] rounded-[var(--sd-radius-sm)] text-[var(--sd-color-text-secondary)] active:opacity-80";
+const KEY_BASE =
+  "flex cursor-pointer select-none touch-none items-center justify-center border border-outline-variant shadow-sm active:brightness-125";
 
-/** TSK-155 — classi visive per pulsanti azione (posizionamento via .ab-* in CSS) */
-function abButtonVisualClass(button: string): string {
-  const base =
-    "flex items-center justify-center cursor-pointer select-none touch-none border-0 font-[family-name:var(--sd-font-heading)] active:opacity-80";
-  switch (button) {
-    case "l":
-    case "r":
-      return cn(
-        base,
-        "rounded-[var(--sd-radius-sm)] bg-[var(--sd-color-bg-elevated)] border border-[var(--sd-color-border-strong)] text-[var(--sd-color-text-secondary)] text-sm font-semibold",
-      );
-    case "a":
-      return cn(
-        base,
-        "rounded-full text-lg font-semibold bg-[var(--sd-color-pad-a-bg)] text-[var(--sd-color-pad-a)]",
-      );
-    case "b":
-      return cn(
-        base,
-        "rounded-full text-lg font-semibold bg-[var(--sd-color-pad-b-bg)] text-[var(--sd-color-pad-b)]",
-      );
-    case "select":
-    case "start":
-      return cn(
-        base,
-        "rounded-[var(--sd-radius-sm)] bg-[var(--sd-color-bg-elevated)] border border-[var(--sd-color-border-strong)] text-[var(--sd-color-text-secondary)] text-[10px] font-semibold",
-      );
-    default:
-      return cn(
-        base,
-        "rounded-full text-lg font-semibold bg-[var(--sd-color-bg-elevated)] text-[var(--sd-color-text-secondary)]",
-      );
-  }
+const DPAD_KEY = cn(KEY_BASE, "bg-surface-container-highest text-on-surface [&_svg]:size-6");
+
+/** Raccordo del D-pad: arrotondati solo gli angoli esterni di ogni braccio. */
+const DPAD_SHAPE: Record<string, string> = {
+  up: "rounded-t-corner-md border-b-0",
+  left: "rounded-l-corner-md border-r-0",
+  right: "rounded-r-corner-md border-l-0",
+  down: "rounded-b-corner-md border-t-0",
+};
+
+const DPAD_ICON: Record<string, LucideIcon> = {
+  up: ChevronUp,
+  left: ChevronLeft,
+  right: ChevronRight,
+  down: ChevronDown,
+};
+
+/** Aspetto dei pulsanti azione: A primario, B terziario, gli altri neutri. */
+function actionKeyClass(button: GameButton): string {
+  if (button === "a")
+    return cn(KEY_BASE, "sd-type-title-large rounded-full border-transparent bg-primary text-primary-foreground");
+  if (button === "b")
+    return cn(KEY_BASE, "sd-type-title-large rounded-full border-transparent bg-tertiary text-tertiary-foreground");
+  return cn(
+    KEY_BASE,
+    "sd-type-label-large h-11 min-w-0 flex-1 rounded-corner-full bg-surface-container-highest text-on-surface",
+  );
 }
 
 export interface TouchOverlayProps {
@@ -102,8 +104,8 @@ export interface TouchOverlayProps {
 }
 
 /** Determina se il dispositivo è touch-primary. */
-function isTouchDevice(): boolean {
-  if (typeof window === "undefined") return false;
+export function isTouchDevice(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   return window.matchMedia("(pointer: coarse)").matches;
 }
 
@@ -135,10 +137,10 @@ function configToCssVars(cfg: TouchOverlayConfig): React.CSSProperties {
     // Casting necessario per proprietà custom non riconosciute da CSSProperties.
     ["--sb-touch-opacity" as string]: String(cfg.opacity),
     ["--sb-touch-scale" as string]: String(cfg.scale),
-    ["--sb-touch-dpad-x" as string]: `${cfg.dpadOffsetX}%`,
-    ["--sb-touch-dpad-y" as string]: `${cfg.dpadOffsetY}%`,
-    ["--sb-touch-btns-x" as string]: `${cfg.buttonsOffsetX}%`,
-    ["--sb-touch-btns-y" as string]: `${cfg.buttonsOffsetY}%`,
+    ["--sb-touch-dx" as string]: `${cfg.dpadOffsetX}%`,
+    ["--sb-touch-dy" as string]: `${cfg.dpadOffsetY}%`,
+    ["--sb-touch-bx" as string]: `${cfg.buttonsOffsetX}%`,
+    ["--sb-touch-by" as string]: `${cfg.buttonsOffsetY}%`,
   } as React.CSSProperties;
 }
 
@@ -212,10 +214,8 @@ export function TouchOverlay({
  * pubblico. Gli hook possono essere chiamati condizionalmente QUI
  * perché questo componente è reso solo su touch device.
  *
- * Variante B — tre modalità di layout:
- * 1. fullscreen: position:absolute; inset:0 — overlay copre .sb-screen (INCREMENT 3 invariato)
- * 2. landscape non-fullscreen: overlay sibling di .sb-screen, CSS 3-col gestisce il posizionamento
- * 3. portrait non-fullscreen: overlay in flusso normale sotto .sb-screen (position:static)
+ * Due disposizioni: ai lati dello schermo (orizzontale, schermo intero) oppure in
+ * fila sotto i comandi (verticale). Le regole stanno in styles/app.css.
  */
 function TouchOverlayInner({
   core,
@@ -233,125 +233,99 @@ function TouchOverlayInner({
   const landscape = useLandscape();
   const buttons = BUTTON_MAP[core] ?? BUTTON_MAP["gambatte"];
 
-  // Variante B — layout mode derivato da isFullscreen + landscape.
-  // fullscreen: overlay assoluto dentro .sb-screen (comportamento originale)
-  // landscape non-fs: layout a 3 colonne via CSS (.sb-player-layout wrapper in Player.tsx)
-  // portrait non-fs: overlay nel flusso normale sotto .sb-screen (position:static)
-  const isAbsoluteOverlay = isFullscreen || landscape;
+  // Schermo intero e orizzontale: tasti ai due lati dello schermo di gioco.
+  // Verticale: tasti in fila nel flusso della pagina, sotto i comandi.
+  const beside = isFullscreen || landscape;
 
-  const overlayStyle: React.CSSProperties = isAbsoluteOverlay
-    ? {
-        // Fullscreen / landscape: overlay assoluto ancorato al containing block.
-        ...configToCssVars(config),
-        position: "absolute",
-        inset: 0,
-        pointerEvents: "none",
-        zIndex: 10,
-        opacity: config.opacity,
-      }
-    : {
-        // Portrait non-fullscreen: flusso normale, nessun overlay.
-        // Il posizionamento dei tasti è gestito via flexbox nel .sb-player-layout.
-        ...configToCssVars(config),
-        position: "relative",
-        pointerEvents: "none",
-        opacity: config.opacity,
-        // Padding safe-area bottom per iPhone notch/home indicator.
-        paddingBottom: "env(safe-area-inset-bottom, 0px)",
-        paddingLeft: "env(safe-area-inset-left, 0px)",
-        paddingRight: "env(safe-area-inset-right, 0px)",
-      };
+  const key = (button: GameButton) => ({
+    type: "button" as const,
+    "aria-hidden": true,
+    tabIndex: -1,
+    onTouchStart: handleTouchStart(button),
+    onTouchEnd: handleTouchEnd(button),
+    onTouchCancel: handleTouchCancel(button),
+    onContextMenu: preventContextMenu,
+  });
 
-  // INCREMENT 3 — safe-area-inset-bottom viene sommato al bottom offset dell'elemento
-  // posizionato in assoluto: `padding-bottom` sul wrapper overlay non influenza
-  // `position:absolute` dei figli (il padding non fa parte del containing block height
-  // per il calcolo di `bottom`). Usiamo `calc()` per garantire che D-pad e pulsanti
-  // non finiscano sotto il home indicator / notch inferiore su iPhone.
-  // Su browser senza supporto env() l'espressione torna al solo `${X}%` (fallback 0px).
-  const dpadStyle: React.CSSProperties = isAbsoluteOverlay
-    ? {
-        position: "absolute",
-        left: `${config.dpadOffsetX}%`,
-        bottom: `calc(${config.dpadOffsetY}% + env(safe-area-inset-bottom, 0px))`,
-        pointerEvents: "auto",
-        transform: `scale(${config.scale})`,
-        transformOrigin: "bottom left",
-      }
-    : {
-        // Portrait non-fullscreen: position nel flusso, gestito da flexbox parent.
-        position: "relative",
-        pointerEvents: "auto",
-        transform: `scale(${config.scale})`,
-        transformOrigin: "bottom left",
-      };
-
-  const buttonsStyle: React.CSSProperties = isAbsoluteOverlay
-    ? {
-        position: "absolute",
-        right: `${config.buttonsOffsetX}%`,
-        bottom: `calc(${config.buttonsOffsetY}% + env(safe-area-inset-bottom, 0px))`,
-        pointerEvents: "auto",
-        transform: `scale(${config.scale})`,
-        transformOrigin: "bottom right",
-      }
-    : {
-        // Portrait non-fullscreen: position nel flusso, gestito da flexbox parent.
-        position: "relative",
-        pointerEvents: "auto",
-        transform: `scale(${config.scale})`,
-        transformOrigin: "bottom right",
-      };
-
-  const configButtonStyle: React.CSSProperties = isAbsoluteOverlay
-    ? {
-        position: "absolute",
-        top: 8,
-        right: 8,
-        pointerEvents: "auto",
-        zIndex: 11,
-        opacity: config.opacity,
-      }
-    : {
-        // Portrait non-fullscreen: posizionato in flusso, allineato a destra.
-        position: "relative",
-        pointerEvents: "auto",
-        opacity: config.opacity,
-        alignSelf: "flex-end",
-      };
-
-  // TSK-064 — classe condizionale per il layout landscape.
-  // Variante B — classe portrait-flow per layout a colonna (non-fullscreen portrait).
-  const overlayClassName = [
-    "sb-touch-overlay",
-    landscape ? "sb-touch-landscape" : "",
-    !isAbsoluteOverlay ? "sb-touch-portrait-flow" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const actionKey = (button: GameButton) => {
+    const spec = buttons.find((b) => b.button === button);
+    if (!spec) return null;
+    return (
+      <button
+        key={button}
+        {...key(button)}
+        className={cn("ab", `ab-${button}`, actionKeyClass(button))}
+        data-testid={`sb-touch-btn-${button}`}
+      >
+        {spec.label}
+      </button>
+    );
+  };
 
   return (
     <div
-      className={overlayClassName}
+      className={cn(
+        "sb-touch-overlay",
+        landscape && "sb-touch-landscape",
+        beside ? "sb-touch-side" : "sb-touch-portrait-flow order-last",
+      )}
       aria-hidden={showConfig ? undefined : true}
       data-testid="sb-touch-overlay"
       data-landscape={landscape ? "true" : "false"}
       data-fullscreen={isFullscreen ? "true" : "false"}
-      style={overlayStyle}
+      style={configToCssVars(config)}
     >
-      {/* Config toggle: pulsante pill in alto a destra */}
+      {/* Sinistra: L e SEL sopra il D-pad. */}
+      <div className="sb-touch-cluster sb-touch-left">
+        <div className="flex gap-2">
+          {actionKey("l")}
+          {actionKey("select")}
+        </div>
+        <div className="sb-dpad" data-testid="sb-touch-dpad">
+          {DPAD_DIRECTIONS.map(({ button }) => {
+            const Icon = DPAD_ICON[button]!;
+            return (
+              <button
+                key={button}
+                {...key(button)}
+                className={cn("dp", `dp-${button}`, DPAD_KEY, DPAD_SHAPE[button])}
+                data-testid={`sb-touch-dpad-${button}`}
+              >
+                <Icon aria-hidden="true" />
+              </button>
+            );
+          })}
+          <div className="dp-center bg-surface-container-highest" aria-hidden="true" />
+        </div>
+      </div>
+
       <button
         type="button"
-        className="sb-pill"
-        style={configButtonStyle}
+        className={cn(
+          "state-layer pointer-events-auto flex size-12 shrink-0 items-center justify-center rounded-corner-full text-on-surface-variant [&_svg]:size-5",
+          beside && "absolute right-0 top-0 z-10 bg-surface-container-high short:-top-1 short:size-11",
+        )}
         data-testid="sb-touch-config-toggle"
         onClick={() => setShowConfig((v) => !v)}
         aria-hidden="true"
         tabIndex={-1}
+        title={showConfig ? "Chiudi" : "Configura overlay"}
       >
-        {showConfig ? "Chiudi" : "Configura overlay"}
+        {showConfig ? <X aria-hidden="true" /> : <SlidersHorizontal aria-hidden="true" />}
       </button>
 
-      {/* Pannello di configurazione */}
+      {/* Destra: STA e R sopra A e B, in diagonale come sulla console. */}
+      <div className="sb-touch-cluster sb-touch-right" data-testid="sb-touch-buttons">
+        <div className="flex gap-2">
+          {actionKey("start")}
+          {actionKey("r")}
+        </div>
+        <div className="sb-ab">
+          {actionKey("b")}
+          {actionKey("a")}
+        </div>
+      </div>
+
       {showConfig && (
         <TouchOverlayConfigPanel
           config={config}
@@ -360,63 +334,6 @@ function TouchOverlayInner({
           onClose={() => setShowConfig(false)}
         />
       )}
-
-      {/* D-pad */}
-      <div
-        className="sb-dpad"
-        style={dpadStyle}
-        data-testid="sb-touch-dpad"
-      >
-        {DPAD_DIRECTIONS.map(({ button, label }) => (
-          // TSK-114 (UX-035) — padding 8px trasparente su tutti i lati per
-          // touch target ≥44px (WCAG 2.5.5 Target Size; le aree toccabili
-          // erano borderline su dispositivi entry-level). Il padding è
-          // invisibile (sfondo trasparente, overflow:visible sul parent).
-          <button
-            key={button}
-            type="button"
-            className={cn("dp", `dp-${button}`, DPAD_BTN_VISUAL)}
-            aria-hidden="true"
-            tabIndex={-1}
-            data-testid={`sb-touch-dpad-${button}`}
-            style={{ padding: "8px" }}
-            onTouchStart={handleTouchStart(button)}
-            onTouchEnd={handleTouchEnd(button)}
-            onTouchCancel={handleTouchCancel(button)}
-            onContextMenu={preventContextMenu}
-          >
-            {label}
-          </button>
-        ))}
-        <div
-          className="dp-center bg-[var(--sd-color-bg-surface)]"
-          aria-hidden="true"
-        />
-      </div>
-
-      {/* Pulsanti azione */}
-      <div
-        className="sb-ab"
-        style={buttonsStyle}
-        data-testid="sb-touch-buttons"
-      >
-        {buttons.map(({ button, label }) => (
-          <button
-            key={button}
-            type="button"
-            className={cn("ab", `ab-${button}`, abButtonVisualClass(button))}
-            aria-hidden="true"
-            tabIndex={-1}
-            data-testid={`sb-touch-btn-${button}`}
-            onTouchStart={handleTouchStart(button)}
-            onTouchEnd={handleTouchEnd(button)}
-            onTouchCancel={handleTouchCancel(button)}
-            onContextMenu={preventContextMenu}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
@@ -467,23 +384,13 @@ function TouchOverlayConfigPanel({
     }
   };
 
-  const panelStyle: React.CSSProperties = {
-    position: "absolute",
-    top: 48,
-    right: 8,
-    width: 260,
-    zIndex: 12,
-    pointerEvents: "auto",
-  };
-
   // TSK-114 — id stabile per aria-labelledby del wrapper.
   const panelHeadingId = "sb-touch-config-heading";
 
   return (
     <div
       ref={panelRef}
-      className="rounded-lg border bg-card text-card-foreground shadow-sm flex flex-col gap-2 p-3"
-      style={panelStyle}
+      className="pointer-events-auto fixed inset-x-4 top-[calc(1rem+env(safe-area-inset-top,0px))] z-40 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-sm flex-col gap-3 overflow-y-auto rounded-corner-xl bg-surface-container-high p-6 text-on-surface shadow-lg [--slider-gap:var(--surface-container-high)]"
       data-testid="sb-touch-config-panel"
       role="region"
       aria-labelledby={panelHeadingId}
@@ -491,13 +398,13 @@ function TouchOverlayConfigPanel({
       <h3
         id={panelHeadingId}
         ref={headingRef}
-        className="text-sm font-medium text-muted-foreground m-0 outline-none"
+        className="sd-type-title-large m-0 outline-none"
         tabIndex={-1}
       >
         Configurazione overlay touch
       </h3>
 
-      <div className="space-y-3">
+      <div className="flex flex-col gap-2 short:grid short:grid-cols-2 short:gap-x-6">
         <div className="space-y-1">
           <Label>
             Opacità: {Math.round(config.opacity * 100)}%
@@ -602,7 +509,7 @@ function TouchOverlayConfigPanel({
       </div>
 
       {saved && (
-        <p className="text-xs text-muted-foreground" role="status" data-testid="sb-touch-config-saved">
+        <p className="sd-type-body-medium m-0 text-on-surface-variant" role="status" data-testid="sb-touch-config-saved">
           Config salvata.
         </p>
       )}

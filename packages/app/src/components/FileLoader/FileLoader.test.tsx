@@ -203,7 +203,7 @@ describe("FileLoader", () => {
     );
     expect(onImported).not.toHaveBeenCalled();
     expect(errSpy).toHaveBeenCalledWith(
-      "FileLoader.handleFile:",
+      "useRomImport.importFile:",
       expect.any(TypeError),
     );
 

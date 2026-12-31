@@ -11,7 +11,7 @@
 // file portabile, versionato. Il componente è UI-only: la (de)serializzazione
 // è di competenza del SaveService di dominio (ADR-006 §Decisione p.3), iniettato
 // via prop (interface segregata `SaveDataPort` per testabilità).
-// UI della sezione Controlli su classi solids. La persistenza del profilo è delegata
+// UI su componenti SoliDS. La persistenza del profilo è delegata
 // via callback (onSaveProfile) → store config a livello applicativo.
 //
 // TSK-149 (EP-020 / US-097) — Accordion sezioni migrato da <details>/<summary>
@@ -22,7 +22,7 @@
 // `defaultValue={["video"]}` conserva la UX pre-migrazione (Resa video aperta
 // di default — TSK-110 / UX-028; tutte le altre chiuse per progressive
 // disclosure). Il chevron custom e il marker CSS sono stati rimossi da
-// `styles/app-extra.css` (Radix fornisce ChevronDown built-in nel trigger).
+// CSS (Radix fornisce ChevronDown built-in nel trigger).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GameButton } from "../../core/core-wrapper";
@@ -55,13 +55,6 @@ import {
 // la sezione non viene renderizzata — preserva i test legacy che istanziano
 // `<Settings>` senza wiring tema.
 import { ThemeSelector } from "../ThemeSelector/ThemeSelector";
-// TSK-166 (US-105 / EP-022) — ThemeSwitcher (quick-toggle a pillola) qui in
-// Settings è VISIBILE SOLO su mobile (≤639px) dove esce dall'header per
-// evitare l'overlay P0 sulle TabsList (vedi App.tsx). Su desktop il quick
-// toggle vive nell'header e la sezione "Aspetto — tema UI" con
-// `ThemeSelector` (selettore esteso) resta invariata per tutti i breakpoint.
-import { ThemeSwitcher } from "../ThemeSelector/ThemeSwitcher";
-import type { UiTheme } from "../ThemeSelector/useTheme";
 // TSK-069 (US-033) — Sezione "Privacy" SEMPRE disponibile in Settings:
 // nessuna prop richiesta, il componente è UI puro (testo statico). La
 // presenza è incondizionata per soddisfare il requisito del TSK-069
@@ -393,55 +386,21 @@ export function Settings({
   // apre singolarmente. `type="multiple"` consente più sezioni aperte insieme
   // (parità pre-migrazione: ogni <details> era indipendente).
   return (
-    <Card aria-label="Impostazioni controlli">
-      <CardContent className="pt-6">
+    <Card role="group" aria-label="Impostazioni controlli" className="overflow-hidden">
+      <CardContent className="p-0 [&>div>*:last-child]:border-b-0">
       <Accordion
         type="multiple"
         defaultValue={["video"]}
         className="flex flex-col"
       >
-        {/* === Accordion 0: Tema (mobile-only, ≤639px) ===================== */}
-        {/* TSK-166 (US-105 / EP-022) — Fix P0 mobile portrait: su ≤640px il
-            `ThemeSwitcher` esce dall'header per liberare spazio ai tab
-            (Play/Library/Settings/Info) — vedi App.tsx. Qui in Settings è
-            reintrodotto come voce dedicata "Tema" con `className="block
-            sm:hidden"` (visibile solo <640px). Il breakpoint Tailwind `sm`
-            coincide con quello scelto in App.tsx (sm = 640px), garantendo
-            simmetria e nessuna "zona morta" viewport dove il toggle non esiste.
-            Su desktop (≥640px) questa voce è nascosta perché il quick toggle
-            è già nell'header; la sezione "Aspetto — tema UI" più sotto (con
-            `ThemeSelector`) resta visibile su TUTTI i breakpoint per selezione
-            estesa. Prop gating identico a "Aspetto" per parità di comportamento
-            (test legacy senza wiring tema non vedono la sezione). */}
-        {theme !== undefined && onThemeChange !== undefined && (
-          <AccordionItem value="theme-mobile" className="block sm:hidden">
-            {/* TSK-166 follow-up (F4 UX/UI review) — Pattern naming allineato
-                agli altri accordion "Sezione — dettaglio" (es. "Controlli —
-                rimappatura", "Resa video — scala e proporzioni"). */}
-            <AccordionTrigger>Tema — cambio rapido</AccordionTrigger>
-            <AccordionContent>
-              {/* Cast a `UiTheme`: `SettingsProps.theme` è tipato `string` per
-                  retro-compatibilità con test legacy che istanziano <Settings/>
-                  senza wiring tema. In produzione App.tsx passa sempre l'output
-                  di `useTheme()` che è già `UiTheme`; se un valore non canonico
-                  arrivasse, `toQuickToggleTheme` in ThemeSwitcher lo normalizza
-                  a `cyberpunk` (default safe). */}
-              <ThemeSwitcher
-                theme={theme as UiTheme}
-                onThemeChange={onThemeChange}
-              />
-            </AccordionContent>
-          </AccordionItem>
-        )}
-
         {/* === Accordion 1: Controlli — rimappatura (chiuso di default) === */}
         <AccordionItem value="controls">
           <AccordionTrigger>Controlli — rimappatura</AccordionTrigger>
           <AccordionContent>
-            <ul className="flex flex-col gap-1 list-none p-0 m-0">
+            <ul className="m-0 grid list-none grid-cols-1 gap-x-8 gap-y-2 p-0 medium:grid-cols-2">
               {Object.entries(profile).map(([key, button]) => (
                 <li key={key}>
-                  <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+                  <div className="flex min-h-12 items-center justify-between gap-3">
                     <Kbd>{key}</Kbd>
                     <Select
                       value={button}
@@ -450,7 +409,8 @@ export function Settings({
                       }
                     >
                       <SelectTrigger
-                        className="w-[120px]"
+                        size="sm"
+                        className="h-12 w-36"
                         aria-label={`Pulsante per ${key}`}
                       >
                         <SelectValue />
@@ -469,7 +429,7 @@ export function Settings({
             </ul>
             <Button
               type="button"
-              className="w-full mt-3"
+              className="mt-4 h-12 w-full medium:w-auto"
               onClick={() => {
                 onSaveProfile?.();
                 setSaved(true);
@@ -478,7 +438,7 @@ export function Settings({
               Salva profilo
             </Button>
             {saved && (
-              <p className="text-xs text-muted-foreground" role="status">
+              <p className="m-0 mt-3 sd-type-body-medium text-on-surface-variant" role="status">
                 Profilo salvato.
               </p>
             )}
@@ -493,11 +453,11 @@ export function Settings({
           <AccordionTrigger>Resa video — scala e proporzioni</AccordionTrigger>
           <AccordionContent>
             <ul
-              className="flex flex-col gap-1 list-none p-0 m-0"
+              className="m-0 flex list-none flex-col gap-2 p-0"
               aria-label="Impostazioni resa video"
             >
               <li>
-                <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+                <div className="flex min-h-12 items-center justify-between gap-3">
                   <Label htmlFor="video-scale">Fattore di scala</Label>
                   <Select
                     value={String(effective.scale)}
@@ -505,7 +465,8 @@ export function Settings({
                   >
                     <SelectTrigger
                       id="video-scale"
-                      className="w-[120px]"
+                      size="sm"
+                      className="h-12 w-36"
                       aria-label="Fattore di scala"
                     >
                       <SelectValue />
@@ -522,7 +483,7 @@ export function Settings({
                 </div>
               </li>
               <li>
-                <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+                <div className="flex min-h-12 items-center justify-between gap-3">
                   <Label htmlFor="video-aspect">Aspect ratio</Label>
                   <Select
                     value={effective.aspect}
@@ -530,7 +491,8 @@ export function Settings({
                   >
                     <SelectTrigger
                       id="video-aspect"
-                      className="w-[120px]"
+                      size="sm"
+                      className="h-12 w-36"
                       aria-label="Aspect ratio"
                     >
                       <SelectValue />
@@ -546,7 +508,7 @@ export function Settings({
                 </div>
               </li>
               <li>
-                <div className="flex items-center justify-between gap-3 py-1.5 text-sm">
+                <div className="flex min-h-12 items-center justify-between gap-3">
                   <Label htmlFor="video-filter">Filtro</Label>
                   <Select
                     value={effective.filter}
@@ -554,7 +516,8 @@ export function Settings({
                   >
                     <SelectTrigger
                       id="video-filter"
-                      className="w-[120px]"
+                      size="sm"
+                      className="h-12 w-36"
                       aria-label="Filtro video"
                     >
                       <SelectValue />
@@ -597,7 +560,7 @@ export function Settings({
           <AccordionItem value="mobile">
             <AccordionTrigger>Mobile — feedback aptico</AccordionTrigger>
             <AccordionContent>
-              <div className="flex items-center justify-between py-1.5">
+              <div className="flex min-h-12 items-center justify-between gap-3">
                 <Label htmlFor="haptics-toggle">Vibrazione ai controlli</Label>
                 <Switch
                   id="haptics-toggle"
@@ -625,7 +588,7 @@ export function Settings({
             <AccordionItem value="autostart">
               <AccordionTrigger>Avvio — automatico dalla libreria</AccordionTrigger>
               <AccordionContent>
-                <div className="flex items-center justify-between py-1.5">
+                <div className="flex min-h-12 items-center justify-between gap-3">
                   <Label htmlFor="auto-start-toggle">
                     Avvio automatico dalla libreria
                   </Label>
@@ -655,16 +618,14 @@ export function Settings({
               aria-label="Esporta e importa salvataggi"
               data-testid="sb-data-section"
             >
-              <span className="text-sm font-mono" data-testid="sb-data-rom-context">
+              <span className="sd-type-body-medium" data-testid="sb-data-rom-context">
                 {currentRom
                   ? `Gioco corrente: ${currentRom.title}`
                   : "Nessun gioco corrente"}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 mb-3">
-              <Label htmlFor="save-state-export" className="shrink-0">
-                Salvataggio
-              </Label>
+            <div className="mb-4 grid gap-2 medium:grid-cols-[8rem_minmax(0,1fr)_auto] medium:items-center medium:gap-3">
+              <Label htmlFor="save-state-export">Salvataggio</Label>
               <Select
                 value={selectedSaveStateId || undefined}
                 onValueChange={setSelectedSaveStateId}
@@ -672,7 +633,8 @@ export function Settings({
               >
                 <SelectTrigger
                   id="save-state-export"
-                  className="w-[220px]"
+                  size="sm"
+                  className="h-12 w-full"
                   aria-label="Salvataggio da esportare"
                 >
                   <SelectValue
@@ -693,6 +655,7 @@ export function Settings({
               </Select>
               <Button
                 type="button"
+                className="h-12"
                 onClick={handleExport}
                 disabled={exportDisabled}
                 aria-label="Esporta salvataggio selezionato"
@@ -700,8 +663,8 @@ export function Settings({
                 Esporta
               </Button>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Label htmlFor="save-state-import" className="shrink-0">
+            <div className="grid gap-2 medium:grid-cols-[8rem_minmax(0,1fr)] medium:items-center medium:gap-3">
+              <Label htmlFor="save-state-import">
                 Importa file
               </Label>
               <Input
@@ -712,7 +675,6 @@ export function Settings({
                 accept="application/json,.json"
                 onChange={handleImportChange}
                 disabled={!dataSectionAvailable || dataBusy}
-                className="max-w-xs"
               />
             </div>
             {!dataSectionAvailable && (
@@ -720,13 +682,13 @@ export function Settings({
               // quando manca il SaveService, non un feedback contestuale. Mantenere
               // un role="status" qui creerebbe ambiguità con il messaggio "Profilo
               // salvato" (anch'esso role="status"): l'AT leggerebbe entrambi.
-              <p className="text-xs text-muted-foreground" data-testid="sb-data-unavailable">
+              <p className="m-0 mt-3 sd-type-body-medium text-on-surface-variant" data-testid="sb-data-unavailable">
                 La gestione dei salvataggi non è disponibile.
               </p>
             )}
             {dataMessage && (
               <p
-                className="text-xs text-muted-foreground"
+                className="m-0 mt-3 sd-type-body-medium text-on-surface-variant"
                 role={dataMessage.kind === "error" ? "alert" : "status"}
                 data-testid="sb-data-message"
               >

@@ -26,7 +26,7 @@
 //   DOM ATTR : data-theme su <html>             (useTheme.ts › DATA_THEME_ATTR)
 
 import type { Page } from "@playwright/test";
-import { UI_THEMES } from "../../src/components/ThemeSelector/useTheme";
+import { UI_THEMES, UI_THEME_LABELS } from "../../src/components/ThemeSelector/useTheme";
 
 // ---- Costanti canoniche (derivate direttamente dal codice TSK-044) ----------------
 
@@ -45,17 +45,6 @@ export const DATA_THEME_ATTR = "data-theme";
 /** Temi validi — single source of truth da useTheme.ts › UI_THEMES. */
 export const VALID_THEMES = UI_THEMES;
 export type UiTheme = (typeof VALID_THEMES)[number];
-
-function themeLabel(theme: UiTheme): string {
-  switch (theme) {
-    case "90s-party":
-      return "90's Party";
-    case "dark":
-      return "Dark";
-    case "cyberpunk":
-      return "Cyberpunk";
-  }
-}
 
 // ---- Strategia 1: IndexedDB + reload (preferita) ---------------------------------
 
@@ -243,7 +232,7 @@ export async function setThemeViaSelector(page: Page, theme: UiTheme): Promise<v
     );
   }
 
-  await page.getByRole("radio", { name: themeLabel(theme) }).click();
+  await page.getByRole("radio", { name: UI_THEME_LABELS[theme], exact: true }).click();
 
   // Fail-loud post-selezione: verifica che il DOM rifletta il tema atteso.
   await assertThemeApplied(page, theme);
