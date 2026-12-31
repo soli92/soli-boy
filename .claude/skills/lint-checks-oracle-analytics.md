@@ -17,6 +17,11 @@ Tutti check opt-in via gate config. Check ordinati per numero.
 
 ### 4q — TSK done senza event log/effort (Task Analytics Measurement, EP-009 US-039, ADR-023 §G)
 
+> **Eseguito da script**: `python3 tools/lint/check-task-measurement.py --root .` (codice `done-without-measurement`, WARNING).
+> Differenza dichiarata: la condizione agente/umano e' resa esplicita. Con `actor_type: human` il TSK e' coperto da
+> `cost_event_log` oppure da `effort_hours`; con qualunque altro valore (agent, assente) conta solo `cost_event_log`.
+> Il template del messaggio e' accorciato; lo script non verifica che l'event log esista o contenga eventi.
+
 **Pattern allineato a Check 4m/4n/4o (R.P3 opt-in totale)**: WARNING-only, opt-in via flag
 config, nessun ERROR meccanico. Check 4q eredita la stessa shape per coerenza framework.
 
@@ -57,12 +62,14 @@ TSK <id> done senza event log/effort. Verificare che `record_task_event` (US-033
 
 **Distinta da Check 4r** (EP-010 US-042): 4q **misura il done** (gate `required_on_done`,
 trigger su `status: done` senza `cost_event_log`/`effort_hours`); 4r **enforce la stima al
-kickoff** (gate `required_on_kickoff`, trigger su TSK `todo|in-progress` senza `estimate_id`). Asse
+kickoff** (gate `required_on_kickoff`, trigger su TSK `todo|in_progress` senza `estimate_id`). Asse
 temporale opposto: 4q guarda indietro (consuntivo), 4r guarda avanti (preventivo).
 
 ---
 
 ### 4r — TSK in nuovo progetto senza stima di riferimento (Task Analytics Estimation, EP-010 US-042, ADR-027 §H)
+
+> **Resta all'esecutore LLM** (EP-101, TSK-1001, 2026-11-25): «progetto nuovo» non ha una definizione leggibile da script (nessun campo né soglia nella config o nel frontmatter); decide il giudizio dell'esecutore.
 
 **Pattern allineato a Check 4m/4n/4o/4q (R.P3 opt-in totale)**: WARNING-only, opt-in via flag
 config, nessun ERROR meccanico. Check 4r eredita la stessa shape per coerenza framework.
@@ -74,7 +81,7 @@ del derivatore di factory enterprise, non automatizzabile: il lint informa, non 
 
 **Distinta da Check 4q** (EP-009 US-039): 4q **misura il done** (gate `required_on_done`,
 trigger su `status: done` senza `cost_event_log`/`effort_hours`); 4r **enforce la stima al
-kickoff** (gate `required_on_kickoff`, trigger su TSK `todo|in-progress` di un nuovo
+kickoff** (gate `required_on_kickoff`, trigger su TSK `todo|in_progress` di un nuovo
 progetto/EP senza `estimate_id`). Asse temporale opposto: 4q guarda indietro (consuntivo),
 4r guarda avanti (preventivo). Gate, trigger e messaggio sono indipendenti.
 
@@ -83,7 +90,7 @@ progetto/EP senza `estimate_id`). Asse temporale opposto: 4q guarda indietro (co
 ```
 factory.config.yaml.analytics.estimation.required_on_kickoff == true
 AND TSK.layer in ['fe', 'be', 'db', 'qa']
-AND TSK.status in ['todo', 'in-progress']
+AND TSK.status in ['todo', 'in_progress']
 AND TSK in nuovo progetto/EP (project_id non visto in storia precedente)
 AND TSK.frontmatter.estimate_id absent (o vuoto)
 AND NOT (TSK.frontmatter.estimate_skip == true)
@@ -115,6 +122,8 @@ TSK <id> appartiene a un nuovo progetto/EP (<project_id>) e non referenzia un es
 ---
 
 ### 4z — acceptance-spec schema validation (Functional Oracle, EP-018 US-069, ADR-065 §E)
+
+> **Eseguito da script**: `python3 tools/lint/check-functional-oracle-spec.py --root .` (4z.1 ERROR `ACCEPTANCE_SPEC_MANCANTE`, 4z.2 WARNING `ACCEPTANCE_SPEC_KIND_SCONOSCIUTO`). Differenze dichiarate: i `kind` si leggono dal blocco `assertions:` con un'espressione regolare, non da un parser YAML; il resto dello schema resta all'engine. A flag spento il check dichiara «non applicabile» e non legge `code_quality/acceptance/`.
 
 **Pattern allineato a Check 4m/4n/4o/4p/4q/4r/4s/4u/4v/4x/4y (R.P3 opt-in totale)**: misto ERROR/WARNING,
 opt-in via flag `fe_correctness.functional_oracle.enabled`, no-op a flag spento. Check 4z eredita la stessa

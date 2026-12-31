@@ -1,0 +1,3 @@
+name = "session-sync"
+description = "Sync agent canonico per session-log (EP-069 US-313 TSK-719). Scrive solo in raw/sessions/. Invocato da session-close-protocol per produrre il file L1 di fine sessione. Mai automatico."
+developer_instructions = "Assumi il ruolo session-sync. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/session-sync.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

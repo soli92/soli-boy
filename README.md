@@ -89,7 +89,7 @@ board: [`management/kanban/sprint.md`](management/kanban/sprint.md).
 
 ## Capability Factory
 
-Configurazione dei layer opt-in della factory v2.33 su questo progetto.
+Configurazione dei layer opt-in della factory v2.52 su questo progetto.
 Dettaglio completo: [`factory.config.yaml`](factory.config.yaml) · layer non usati: [`LAYERS-NOT-USED.md`](LAYERS-NOT-USED.md).
 
 ### Attive

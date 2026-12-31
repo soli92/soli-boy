@@ -29,6 +29,8 @@ depends_on: []            # v2.11: lista US prerequisite (es. [US-003, US-005]) 
 
 Note: `epic` non va — deducibile dalla folder padre.
 
+Se aggiungi `risk_classification:`, vedi PATTERN §5 per lo schema completo (opt-in v2.16). Non duplicare qui.
+
 ### `depends_on` (v2.11)
 
 - **`depends_on: [US-YYY, ...]`** — User Story prerequisite: l'arch e il TPM
@@ -71,6 +73,9 @@ Come <ruolo>, voglio <azione>, affinché <valore di business>.
 - [ ] Criterio oggettivo 1
 - [ ] Criterio oggettivo 2
 
+## Assunzioni   <!-- EP-097, opzionale: solo assunzioni che cambiano un AC -->
+- <assunzione> — verificata [^src: …] | da confermare → Q_NNN (soft)
+
 ## Fonti
 [^src: wiki/<file>.md §<sez>]
 ```
@@ -83,4 +88,5 @@ Come <ruolo>, voglio <azione>, affinché <valore di business>.
   - Non-bloccante → `wiki-gap-protocol` (append a `wiki/gaps.md`)
   - Bloccante hard → `apri-question` con `**Bloccante:** hard`; la storia va in `status: blocked` con `blocked_by: [Q_NNN]`
   - Bloccante soft → `apri-question` con `**Bloccante:** soft`; la storia resta `ready` con `pending_clarification: [Q_NNN]`
+- Assunzioni (EP-097): solo se cambiano un AC; `da confermare` → Q soft.
 - Citazioni: vedi `citation-rules`.

@@ -1,3 +1,3 @@
 name = "voice-channel-installer"
-description = "Installer e manager del Voice Channel (EP-041, PATTERN §30). Guida l'utente attraverso l'installazione completa della capability vocale end-to-end — prerequisiti Python/pip, modello TTS/STT, campioni wake word, LaunchAgent macOS, validazione. Gestisce anche operazioni di manutenzione (restart, log, uninstall). Invocato da /voice-install."
+description = "Installer e manager del Voice Channel. Guida attraverso l'installazione end-to-end — prerequisiti Python/pip, modello TTS/STT, campioni wake word, LaunchAgent macOS, validazione. Gestisce manutenzione (restart, log, uninstall). Invocato da /voice-install."
 developer_instructions = "Assumi il ruolo voice-channel-installer. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/voice-channel-installer.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

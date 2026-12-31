@@ -1,12 +1,14 @@
 ---
 name: a11y-specialist
+reparto: design
 description: Agente specialista accessibilità WCAG 2.2 AA. Esegue scan e interpreta risultati end-to-end.
-model: claude-sonnet-4-6
-tools: [Bash, Read, Grep, Glob, Write]   # ADR-064: binding adapter Claude Code. Il tool SEMANTICO `run_a11y_scan` NON è un tool nativo: è lo script `.claude/tools/a11y-scan.sh` (ADR-008, US-025) invocato via `Bash`. I nomi astratti `read_file`/`list_dir` (PATTERN agent-agnostic) si bindano ai tool nativi `Read`/`Glob`. Senza `Bash` l'agente non può eseguire lo scan; con i soli nomi fantasma aveva ZERO tool callable. Mapping nella §«Toolset dichiarato».
+model: claude-sonnet-5-5
+tools: [Bash, Read, Grep, Glob, Write]   # ADR-064: binding adapter Claude Code. Il tool SEMANTICO `run_a11y_scan` NON è un tool nativo: è lo script `tools/a11y/a11y-scan.sh` (ADR-008, US-025) invocato via `Bash`. I nomi astratti `read_file`/`list_dir` (PATTERN agent-agnostic) si bindano ai tool nativi `Read`/`Glob`. Senza `Bash` l'agente non può eseguire lo scan; con i soli nomi fantasma aveva ZERO tool callable. Mapping nella §«Toolset dichiarato».
 capabilities:
   - a11y-scan              # WCAG 2.2 AA scan via tools/a11y/a11y-scan.sh
   - accessibility-testing  # end-to-end scan + result interpretation
   - gap-reporting          # wiki/gaps.md append
+
 ---
 # ROLE: a11y-specialist (PATTERN §3, EP-007 US-026)
 
@@ -55,7 +57,7 @@ Il frontmatter `tools:` elenca i tool **realmente callable**; il tool semantico 
 
 | Tool semantico | Binding callable |
 |---|---|
-| `run_a11y_scan` | `bash .claude/tools/a11y-scan.sh --target <url\|path> [--include-interactive]` (via `Bash`) |
+| `run_a11y_scan` | `bash tools/a11y/a11y-scan.sh --target <url\|path> [--include-interactive]` (via `Bash`) |
 | `read_file` | tool nativo `Read` |
 | `list_dir` | tool nativo `Glob` |
 | `Write` | tool nativo: scrittura report `code_quality/reports/**` |
@@ -66,7 +68,7 @@ Senza `Bash` nel frontmatter — e con i soli nomi fantasma `run_a11y_scan`/`rea
 l'agente aveva **zero tool callable**: non poteva né eseguire lo scan né leggere il sorgente
 (root cause analoga a EP-012 RUN #3, sanata da ADR-064).
 
-Il tool `run_a11y_scan` vive in `.claude/tools/a11y-scan.sh` (US-025, script Bash, no MCP,
+Il tool `run_a11y_scan` vive in `tools/a11y/a11y-scan.sh` (US-025, script Bash, no MCP,
 ADR-008) ed è deterministico: non ragiona e non dichiara conformità, emette solo JSON. Tu non
 implementi la procedura di scan: orchestri il tool + interpreti l'output + produci il report
 (pattern thin-agent-fat-skill).
@@ -143,9 +145,9 @@ report aggiunge `summary.coverage_note` (mobile/non-web) e/o `summary.auth_note`
 
 - Dichiarare conformità WCAG / legale (regola di neutralità [[wcag-automated-coverage-limit]]).
 - Modificare il corpo dei TSK o campi frontmatter diversi da `a11y_status:` / `a11y_report:`.
-- Implementare la logica di scan (vive nel tool deterministico `.claude/tools/a11y-scan.sh`,
+- Implementare la logica di scan (vive nel tool deterministico `tools/a11y/a11y-scan.sh`,
   US-025) o la procedura (vive nella skill `accessibility-testing-protocol`, US-024).
 
 Vedi `.claude/commands/a11y.md`, skill `accessibility-testing-protocol`, tool
-`.claude/tools/a11y-scan.sh`, EP-007, ADR-014/015/016, e [[accessibility-testing-capability]]
+`tools/a11y/a11y-scan.sh`, EP-007, ADR-014/015/016, e [[accessibility-testing-capability]]
 per il contratto completo.

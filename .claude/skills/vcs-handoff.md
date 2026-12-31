@@ -22,24 +22,31 @@ Branch logico per `vcs.mode` letto da `factory.config.yaml`.
 ## Fase 1 — Branch (solo `submodule` e `sibling`)
 
 Determina il branch target invocando la skill **`branch-resolver`** (single source of truth
-dell'expected branch, EP-034 R.B9): passa `resolved_vcs`, `resolved_target_name` e il TSK
-corrente; ricevi `expected_branch` + `source`. Naming identico a quello mostrato da
-`/vcs-status` (nessuna logica divergente).
+dell'expected branch, EP-034 R.B9). Passa `resolved_vcs`, `resolved_target_name` e il TSK
+corrente; ricevi `expected_branch` + `source`. Questo garantisce che il naming usato al commit
+sia **identico** a quello mostrato dal preflight (`/vcs-status`) — nessuna logica divergente.
 
-Regola risolta da `branch-resolver` (dettaglio nella skill):
-- **`shared`**: `base_branch` se valorizzato, altrimenti branch corrente. Detached → STOP.
-- **`per-tsk`**: `tsk-<id-lowercase>-<slug-from-tsk-title>`.
-- **`per-sprint`**: `sprint-<NN>` (da frontmatter TSK `sprint:`).
+Regola risolta da `branch-resolver` (riepilogo; dettaglio + manifest override in quella skill):
+- **`shared`**: `base_branch` se valorizzato, altrimenti il branch corrente. Se HEAD detached → STOP, segnala.
+- **`per-tsk`**: nome branch `tsk-<id-lowercase>-<slug-from-tsk-title>` (es. `tsk-042-add-login-endpoint`).
+- **`per-sprint`**: nome `sprint-<NN>` (NN da frontmatter TSK `sprint:`).
 
-Applicazione: se non esiste → propone `git checkout -b <expected_branch>` (gate umano); se
-esiste e ci siamo → OK; se altrove → STOP (comando suggerito `git checkout <expected_branch>`,
-mai auto-checkout R.B8).
+Applicazione dell'`expected_branch`:
+- Se non esiste, propone `git checkout -b <expected_branch>` → **gate umano** → esegui.
+- Se esiste e siamo già su quello → OK.
+- Se esiste ma siamo altrove → STOP, segnala potenziale conflitto (comando di allineamento
+  suggerito: `git checkout <expected_branch>`; l'umano decide, mai auto-checkout — R.B8).
+
+**Consiglio**: se `branch_awareness.dispatch_gate` è attivo, questa condizione è già stata
+verificata a monte in `dev-protocol` Fase 0 (Step 2-ter). Qui resta come rete di sicurezza.
 
 ### Drift check parent-ref vs submodule-HEAD (opt-in, solo `submodule`)
 
-Se `resolved_vcs.branch_awareness.drift_check: true`, prima del bump confronta il commit del
-parent (`git -C <root> ls-tree HEAD <submodule_path>`) con l'HEAD del submodule
-(`git -C <submodule_path> rev-parse HEAD`); se divergono → segnala + conferma umana (R.B7).
+Se `resolved_vcs.branch_awareness.drift_check: true`, prima dello staging del bump (Fase 2
+mode submodule) confronta il commit registrato dal parent (`git -C <factory-root> ls-tree HEAD
+<submodule_path>`) con l'HEAD reale del submodule (`git -C <submodule_path> rev-parse HEAD`).
+Se divergono in modo inatteso (es. il submodule è indietro rispetto al parent), **segnala** e
+chiedi conferma umana prima di procedere col bump. Read-only fino alla conferma (R.B7).
 
 ## Fase 2 — Procedura per mode
 
@@ -95,6 +102,26 @@ parent (`git -C <root> ls-tree HEAD <submodule_path>`) con l'HEAD del submodule
 2. Se è un git repo → cattura il commit hash corrente per il log.
 3. Se non lo è → solo annota `commit: n/a` nel log.
 4. **Nessuna operazione VCS**. La factory non sa cosa coordinare.
+
+## Pre-push: verifica commit kanban (obbligatorio)
+
+Prima di qualsiasi `git push` (bump di un submodule incluso):
+
+```bash
+git status --porcelain management/kanban/
+```
+
+Se produce output (file modificati o non tracciati in `management/kanban/`), prima il commit
+atomico del kanban, poi il push:
+
+```bash
+git add management/kanban/
+git commit -m "chore(kanban): wave-close atomic commit — <EP-ID>"
+```
+
+**Motivazione**: con il kanban non committato il DAG del run successivo, ricostruito dal
+filesystem (R.S6), ripropone lavoro fatto o ignora dipendenze risolte. Procedura completa e gate
+umano: `.claude/skills/tpm-wave-close.md` Check (d).
 
 ## Fase 3 — `.factory-lock` (solo se `commit_coupling: pin`)
 
@@ -153,6 +180,7 @@ Append a `wiki/log.md` (la stessa entry di `dev-handoff`, ma estesa con info VCS
 - **Mai modificare `.factory-lock`** fuori da questa skill.
 - **Mai cambiare branch** nel factory repo (`git checkout <other-branch>`): l'utente decide su quale branch del factory si trova prima di invocare il dev-agent.
 - **Mai cambiare branch** in `code_path` per modi `sibling`/`external`: l'utente è responsabile dello stato del repo esterno.
+- **Push su branch protetti**: se il branch corrente è `main`/`master` (o coincide con il default branch rilevato da `git remote show origin | grep "HEAD branch"`) E la factory usa `vcs.branch_strategy: per-tsk` o `per-sprint`, stampare avviso: «Branch protetto rilevato — preferire branch feature + PR invece di push diretto per evitare CI bypass». Non bloccare, ma richiedere conferma esplicita dell'utente prima del push.
 
 ## Errori comuni
 
@@ -161,3 +189,133 @@ Append a `wiki/log.md` (la stessa entry di `dev-handoff`, ma estesa con info VCS
 - **`code_path` non esiste** in mode `monorepo`/`sibling` → STOP, segnala.
 - **`code_path` esiste ma non è un git repo** in mode `submodule`/`sibling` → STOP, segnala.
 - **Conflitti staged** nel factory repo → STOP, non si committa sopra conflitti aperti.
+
+---
+
+## Decision Anchor Propagation (opt-in v2.19, EP-015)
+
+> **Gated**: `factory.config.yaml.compression.output.decision_anchor.enabled: true`.
+> A flag spento questa sezione è no-op, comportamento identico v2.18 (R.P3).
+
+### Step pre-handoff (DA ESEGUIRE PRIMA DI EMETTERE L'HANDOFF)
+
+1. **Controlla presenza**: l'input del dev-agent include `decision_anchor` nel task package?
+   - Se NO e `enabled: true` → ERROR `[anchor-stripped]` in `wiki/log.md` + blocco handoff.
+   - Se NO e `enabled: false` → no-op.
+2. **Controlla checksum**: il campo `decision_anchor.checksum` nel task package ricevuto corrisponde
+   all'hash di `canonical_json(decision_anchor.decisions[])`?
+   - Se NO → ERROR `[anchor-tampered]` in `wiki/log.md` + blocco handoff.
+3. **Copia invariata**: includi il campo `decision_anchor` nell'output del handoff senza modifiche.
+   Il dev-agent è **read-only** sull'anchor.
+
+### Struttura handoff arricchita (gated)
+
+```yaml
+# vcs-handoff output — sezione aggiunta v2.19
+decision_anchor: <<anchor copiato invariato dall'input>>
+# Nota: <<...>> = marcatore template cross-adapter (non stampare letteralmente)
+```
+
+### Nota VCS
+
+Il campo `decision_anchor` viene incluso nel **bundle metadata** del VCS handoff, non nel
+commit message body. Se il provider non supporta extended metadata, il campo viene incluso
+nel task package file (.md) allegato al commit.
+
+### Errori
+
+| Codice | Condizione | Severity | Azione |
+|--------|-----------|----------|--------|
+| `anchor-stripped` | Anchor atteso ma assente | ERROR | Blocco handoff, log `[anchor-stripped]` |
+| `anchor-tampered` | Checksum mismatch | ERROR | Blocco handoff, log `[anchor-tampered]` |
+
+### Cross-link
+
+- Schema anchor: `wiki/runbooks/decision-anchor-runbook.md` (TSK-115)
+- PATTERN §20.4 R.C7 (TSK-119)
+- Skill parallela: `dev-handoff.md` (stessa logica)
+
+---
+
+## Temporal Handoff Block (opt-in v2.18+, gated da `temporal.handoff_protocol.enabled`)
+
+Quando `factory.config.yaml.temporal.handoff_protocol.enabled: true`, ogni handoff
+`develop → vcs-handler` include un blocco YAML strutturato `temporal_handoff:`
+con **5 campi obbligatori** (contratto invariante cross-skill, identico a `dev-handoff.md`,
+ADR-031 §A):
+
+### Schema canonico
+
+```yaml
+temporal_handoff:
+  handoff_id: "HO-<timestamp-utc>-<random-4char>"   # es. "HO-2026-06-04T14:32:00Z-a1b2"
+  elapsed_ms: <integer ≥ 0>                          # wall-clock: epoch_ms(now()) - epoch_ms(task_started_at)
+  estimated_remaining_ms: <integer | null>           # best-effort agente uscente; null se non stimabile
+  completed_steps:                                   # append-only
+    - step_id: "<id>"
+      name: "<descrizione breve>"
+      started_at: "<UTC ISO-8601 Z>"
+      completed_at: "<UTC ISO-8601 Z>"
+      agent: "<slug>"                                # es. "be-dev", "vcs-handler"
+  pending_steps:                                     # dichiarati nel piano TSK, NON stimati a runtime
+    - step_id: "<id>"
+      name: "<descrizione breve>"
+      agent: "<slug previsto>"
+  context_summary: |
+    <testo multi-riga — mai vuoto; per VCS include convenzioni commit, stato PR,
+    branch target, convention di merge. Aggiunge informazioni di CONTENUTO
+    non replicate da completed_steps.>
+```
+
+### Punto di iniezione
+
+- **Develop → vcs-handler**: tra il dev-agent (Fase 5 di `dev-protocol`) e il VCS
+  handler (questa skill, Fase 0). Il blocco viene incluso nel task package passato
+  al VCS handler prima che inizi le operazioni di staging/commit.
+
+### `context_summary` per VCS (esempi obbligatori ≥ 2 elementi)
+
+```yaml
+context_summary: |
+  Branch: tsk-084-temporal-handoff-block, strategy: per-tsk.
+  Nessuna PR aperta su questo branch. Commit convention: feat(docs): <titolo TSK>.
+  File modificati sotto .claude/skills/: no impatto su codice applicativo.
+```
+
+### Calcolo dei campi (ADR-030)
+
+- `elapsed_ms`: `epoch_ms(now()) - epoch_ms(task_started_at)`. Wall-clock (include attese tool/API/gating). Granularità millisecondi. Fail-loud se negativo.
+- Tutti i timestamp UTC ISO-8601 con `Z` (helper `tools/temporal/utc-now.sh`). Vedi ADR-030 §A.
+- `estimated_remaining_ms`: best-effort. `null` accettato + nota in `context_summary`.
+  Se `temporal.handoff_protocol.use_reference_class: true` AND EP-009 attiva: campo additivo
+  `estimated_remaining_ms_from_history` da `analyze_timeline` (ADR-030 §C).
+
+### Proiezione da State Machine (se US-047 attiva)
+
+Se `temporal.state_machine.enabled: true` AND TSK con State Machine attiva (ADR-029):
+- `completed_steps[]` = proiezione di `history[]` filtrata per `status: completed`.
+- `pending_steps[]` = proiezione di `history[]` filtrata per `status: pending`.
+- Single source of truth = state file `management/state/<TSK-id>.json` (ADR-028 §B).
+
+### Vincoli enforced
+
+- **5 campi obbligatori quando flag attivo**: assenza → STOP «missing required field in Temporal Handoff Block: <field>».
+- **`context_summary` mai vuoto**: `null` o `""` → STOP «context_summary cannot be empty».
+- **Append-only su `completed_steps[]`**: ogni handoff aggiunge, mai modifica retroattivamente.
+- **No future prediction su `pending_steps[]`**: dichiarati nel piano TSK, non stimati a runtime.
+- **UTC ISO-8601 con Z** su tutti i timestamp (ADR-030 §A).
+
+### Backward compat
+
+- `temporal.enabled: false` (default) O `temporal.handoff_protocol.enabled: false`: skill
+  si comporta identica a v2.8. Nessun nuovo ERROR/WARNING. R.P3.
+- `temporal.handoff_protocol.enabled: true` AND `temporal.enabled: false`: fail-loud al boot
+  «`temporal.handoff_protocol.enabled` richiede `temporal.enabled: true`. Vedi ADR-031 §B».
+
+**Nota scope v2.18** (ADR-031 §D): skill cross-cutting come `code-review-protocol` e
+`visual-oracle-protocol` NON sono modificate in v2.18 (scope EP-011 = `dev-handoff` +
+`vcs-handoff`). Porting v2.19+ candidate.
+
+Cross-link: [[temporal-awareness-multiagent-patterns]] §Pattern 4 | ADR-031 §A (backward compat) |
+ADR-030 (time semantics) | ADR-028 (state file integration) | ADR-029 (state machine activation).
+Skill parallela: `dev-handoff.md` (contratto identico, contesto diverso).

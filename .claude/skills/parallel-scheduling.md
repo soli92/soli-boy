@@ -20,9 +20,47 @@ Input: stato corrente del repo (`/run` → `state-scan`).
   - `consumer: agent`
   - `consumer: <layer>` agent presente in `.claude/agents/` (es. `be-dev.md` per `layer: be`)
   - `factory.config.yaml.scheduler.domains.develop: true`
-- `Glob management/kanban/**/US-*.md` per il **resolve** di `depends_on TSK` cross-storia (vedi §1).
+- `Glob management/kanban/**/US-*.md` per il **resolve** di `depends_on TSK` cross-storia.
 - Read `factory.config.yaml.scheduler` (default valori in PATTERN §18.5 se assente).
 - Read `wiki/gaps.md` per `blocked_by Q_NNN` ancora aperte.
+- **Dominio `premortem` (v2.16)**: invocazioni su target distinti candidate alla wave quando
+  `scheduler.domains.premortem: true` (default). **Due livelli `max_parallel` distinti**:
+  `scheduler.max_parallel` limita le `/premortem` concorrenti (livello dominio); il cap
+  `max_parallel: 8` hardcoded in `premortem-protocol` (ADR-001) limita il fan-out interno
+  di ogni premortem. Si compongono in N×M. Il gate `parallel_gate_threshold` si applica al **fan-out
+  effettivo** `F = Σ (1 + M_i)`, non a N (R.S4, Fase 4).
+- **Dominio `visual-oracle` (v2.17)**: candidato alla wave quando
+  `scheduler.domains.visual-oracle: true` (default `true` se `fe_correctness.enabled: true`,
+  altrimenti no-op). **Sub-step di L2 (develop), NON un nuovo livello DAG** (ADR-013 §Punto 3).
+  Gira dopo Fase 4 di `dev-protocol` e prima della Fase 5 (status: done).
+  Parallelizzazione: cross-TSK parallel (no shared state); same-TSK serial (single-writer
+  per `visual_status`). Non aumenta livelli DAG; estende durata effettiva di L2.
+  → Composizione dettagliata: `.claude/skills/references/scheduler-domain-policies.md`
+- **Dominio `ux-ui-review` (v2.18)**: candidato alla wave quando
+  `scheduler.domains.ux-ui-review: true` (default `false`, opt-in; richiede
+  `ux_ui.enabled: true`). **Sub-step di L2**, dopo visual-oracle e prima della Fase 5 (ADR-019).
+  Parallelizzazione: cross-TSK parallel; same-TSK serial (single-writer per `ux_ui_status`).
+  Composizione con visual-oracle: `visual_status: reject` → SKIPPED;
+  `visual_status: conditional` + `ux_ui.parallel_during_conditional: true` → dispatch parallelo.
+  → Procedura condizionale completa (5 step, composizione a11y, sotto-capability design):
+    `.claude/skills/references/scheduler-domain-policies.md`
+  → In assenza del file: STOP e segnala path mancante.
+- **Dominio `functional-oracle` (v2.20)**: candidato alla wave quando
+  `scheduler.domains.functional-oracle: true` (auto-attivato da
+  `fe_correctness.functional_oracle.enabled: true`). **Sub-step di L2**, dopo visual-oracle e
+  ux-ui-review (ADR-066). Parallelizzazione: **cross-app parallel**; **same-app serial**
+  (porta unica per app, stato DOM condiviso). Non aumenta livelli DAG.
+  → Composizione dettagliata: `.claude/skills/references/scheduler-domain-policies.md`
+- **Dominio `analytics` (v2.18)**: candidato alla wave quando
+  `scheduler.domains.analytics: true` (default `false`, opt-in). **Operazione canonica
+  autonoma**, NON sub-step di develop (gira su qualsiasi topology, inclusa `plan-only`).
+  Parallelizzazione: cross-scope parallel; same-scope serial (race su `analytics/events/`
+  e `analytics/reports/<scope>/`). Composizione misurazione↔stima: same-scope serial.
+  → Dettaglio composizione e retrospettiva accuracy: `.claude/skills/references/scheduler-domain-policies.md`
+
+> **TRIGGER**: se e solo se un dominio opt-in con comportamento composito è attivo,
+> leggi `.claude/skills/references/scheduler-domain-policies.md` per la procedura completa.
+> In sua assenza: **STOP** e segnala path mancante.
 
 Output: lista candidati `V` con per ciascuno: `id`, `layer`, `priority`, `estimate`, `depends_on`, `blocked_by`, `code_path`.
 
@@ -126,79 +164,65 @@ Output per level: lista di `groups`, dove ogni `group` è parallelizzabile.
 
 Per ogni `group`:
 
-- Se `len(group) >= scheduler.parallel_gate_threshold` (default 3):
-  - Stampa il **wave plan** in chat (formato §18.6).
+- Calcola il **fan-out effettivo** del group: `F = Σ (1 + M_i)`, con `M_i` = lanci interni
+  massimi dichiarati dal protocollo del nodo (`/premortem`: 8, ADR-001; dev-agent, review, sync,
+  ingest e gli altri domini: 0). Contare solo `len(group)` sottostima il gate (R.S4).
+- Se `F >= scheduler.parallel_gate_threshold` (default 3):
+  - Stampa il **wave plan** in chat (formato §18.6), con la riga del fan-out effettivo.
   - Attendi conferma esplicita `y/N`. Su `N` → ABORT (no parziali).
-- Se `len(group) < threshold`:
+- Se `F < threshold`:
   - Stampa il wave plan come info (no gate).
+- **Costi in token** (`dispatch-policy` §13): `cost_alert.py check --gate` prima di ogni wave.
+  Con una riga `⚠` il wave plan diventa gated anche sotto soglia: conferma esplicita `y/N`,
+  una volta per alert.
 
-**Wave plan template**:
-
-```
-WAVE PLAN (sprint NN, sched v2.11)
-====================================
-Level 0 — parallel (3 of max 4):
-  ▸ Group A:
-    • TSK-007 [be, S, P0] code_path=src/auth/**
-    • TSK-012 [db, M, P1] code_path=db/migrations/0042_*.sql
-    • TSK-019 [fe, S, P0] code_path=web/src/login/**
-Level 1 — serial (2 nodes, depends_on Level 0):
-  ▸ TSK-008 [be, S, P0] depends_on=[TSK-007]
-  ▸ TSK-013 [qa, M, P1] depends_on=[TSK-007,TSK-012,TSK-019]
-
-VCS hand-off accodato seriale dopo ogni wave.
-Procedo? [y/N]
-```
+> **TRIGGER**: per il formato canonico del wave plan (con o senza temporal budget), leggi
+> `.claude/skills/references/scheduler-wave-templates.md`.
+> In sua assenza: **STOP** — output wave plan non emesso.
 
 ## Fase 5 — Dispatch
 
 Per ogni `level i`:
   Per ogni `group g in level[i]`:
-    1. **Context compression resolve (v2.14 Fase 2, opzionale)**: se `factory.config.yaml.compression.context.enabled: true` E esiste `.graphify-state/code_paths/<target>/GRAPH_REPORT.md` per il TSK target, applica **confidence-gated dispatch** (R.G2, §20.10.1):
-       - Determina il ruolo dell'agent destinatario: `executor` (dev-agent `be/fe/db/qa`), `explorer` (lead-architect, wiki-query), o `reviewer` (code-reviewer).
-       - Filtra il `GRAPH_REPORT.md` per i tag confidence consentiti dalla config `compression.context.confidence_gating.<role>` (default: executor → `EXTRACTED` only; explorer → `EXTRACTED + INFERRED`; reviewer → tutto).
-       - Pass il `GRAPH_REPORT.md` filtrato al posto dei file sorgente raw come context dell'`Agent(...)` tool call.
-       - Se `.graphify-state/code_paths/<target>/` assente o stale > `drift_alert_days` → fallback automatico a scansione filesystem standard + log warning `compression-context-fallback target=<name> reason=<stale|missing>`.
-    2. **Compression intercept (v2.14 Fase 1, opzionale)**: se `factory.config.yaml.compression.output.enabled: true`, prima del multi-tool-call invoca `caveman-protocol §Fase 2-3` per ogni payload `Agent(...)` con `channel: orchestrator_to_subagent`, `chain_depth: <depth corrente nella wave>`. Il payload compresso sostituisce quello originale nella tool call. Se `enabled: false` → no-op (skip Fase 2-3 di caveman-protocol).
-    3. **Multi-tool-call** nello stesso turno: N invocazioni `Agent` parallele,
-       una per ogni TSK in `g` (adapter Claude Code: subagent_type = `<layer>-dev`).
+    1. **Context compression resolve (v2.14 Fase 2, opzionale)**: se `compression.context.enabled: true`
+       E esiste `.graphify-state/code_paths/<target>/GRAPH_REPORT.md`, applica **confidence-gated
+       dispatch** (R.G2): filtra per ruolo agent (`executor` → `EXTRACTED` only;
+       `explorer` → `+INFERRED`; `reviewer` → tutto). Se assente/stale → fallback
+       scansione filesystem standard + log warning `compression-context-fallback`.
+    2. **Compression intercept (v2.14 Fase 1, opzionale)**: se `compression.output.enabled: true`,
+       invoca `caveman-protocol §Fase 2-3` per ogni payload `Agent(...)` con
+       `channel: orchestrator_to_subagent`. Se `enabled: false` → no-op.
+    3. **Multi-tool-call** nello stesso turno: N invocazioni `Agent` parallele, una per ogni
+       TSK in `g` (adapter Claude Code: `subagent_type = <layer>-dev`).
     4. Attendi che TUTTI i sub-agent del group terminino (foreground).
     5. Per ognuno:
-       - Output OK → `dev-handoff` ha già aggiornato `status: done` + appendato `wiki/log.md`.
-       - Output FAIL → append `wiki/log.md` entry `develop-failed TSK-ZZZ rationale=...`. Il TSK resta `status: todo`. **Non rollba** gli altri (R.S7).
-    6. **Compression drift check (v2.14 Fase 1)**: se compression output attivo, invoca `caveman-protocol §Fase 4` per ogni response del sub-agent. Marker di ambiguità → fallback automatico a normal mode + log `compression-drift` (R.C5). Se `drift_count >= 3` nella sessione → switch globale a normal mode + chat warning.
-    7. **VCS hand-off serializzato** (R.S8): per ogni TSK terminato con successo, invoca `vcs-handoff` **uno alla volta** in coda al group.
+       - OK → `dev-handoff` ha già aggiornato `status: done` + appendato `wiki/log.md`.
+       - FAIL → append `wiki/log.md` entry `develop-failed TSK-ZZZ rationale=...`.
+         TSK resta `status: todo`. **Non rollba** gli altri (R.S7).
+    6. **Compression drift check (v2.14 Fase 1)**: se attivo, invoca `caveman-protocol §Fase 4`.
+       Marker ambiguità → fallback + log `compression-drift`. Se `drift_count >= 3` → switch
+       globale normal mode + chat warning.
+    7. **VCS hand-off serializzato** (R.S8): per ogni TSK ok, invoca `vcs-handoff` **uno alla
+       volta** in coda al group.
+    8. **Token Ledger wave_close hook (gated, v2.21)**: se `analytics.token_ledger.auto_call_on_wave_close: true`:
+       ```
+       python3 "$CLAUDE_PROJECT_DIR/tools/analytics/show-session-tokens.py" --full
+       ```
+       **Fail-open**: errori → skip silente + nota `WARNING token-ledger wave_close failed`.
+       Mai bloccare il workflow per mancanza di metriche. A `false` (default): no-op assoluto.
+    9. **Cost alert wave_close (gated, `analytics.cost_alert.enabled`)**:
+       `python3 tools/analytics/cost_alert.py check --gate` → riga nel wave summary se non vuota.
+       Il wave successivo passa dal gate della Fase 4 (conferma). Fail-open come il punto 8.
 
-Quando `level i` è completo (tutti i group dispatched + VCS chiusi), passa a `level i+1`.
+Quando `level i` è completo, passa a `level i+1`.
 
 ## Fase 6 — Log
 
-Append a `wiki/log.md` (template `wave`):
+Append a `wiki/log.md` (template canonico) + record episodico in `memory/episodic/`.
 
-```
-## YYYY-MM-DD HH:MM — wave sprint-NN
-**Levels:** 2 (0=3 parallel, 1=2 serial)
-**Dispatched:** 5 TSK (4 ok, 1 failed)
-**Failed:** TSK-013 (reason: vcs-handoff abortito da utente)
-**Wall-clock saved:** ~estimated 60% vs serial baseline
-**Compression (v2.14, se attivo):** profile=conservative, tokens_in=15.2k→7.4k, tokens_out=8.3k→3.9k, drift=0
-```
-
-Se `compression.output.enabled: true`, il `wave_report.md` companion in
-`memory/episodic/` include una sezione `## Compression stats` con la matrice
-`canale × (tokens_in_raw, tokens_in_compressed, tokens_out_raw, tokens_out_compressed,
-ratio, drift_count)`. Vedi `caveman-protocol §Fase 5`.
-
-E un record episodico in `memory/episodic/YYYY-MM-DD-HH-MM-wave-NN.md` con la
-struttura completa del DAG (per audit + retroactive analysis).
-
-**Token Ledger (v2.21, EP-022)** — se `analytics.token_ledger.auto_call_on_wave_close: true`:
-
-```bash
-python3 "$CLAUDE_PROJECT_DIR/.claude/tools/analytics/show-session-tokens.py" --full 2>/dev/null || true
-```
-
-Appendere l'output nel riepilogo wave in chat. Vedi [[token-ledger]].
+> **TRIGGER**: per il template canonico del log entry e del record episodico, leggi
+> `.claude/skills/references/scheduler-wave-templates.md`.
+> In sua assenza: **STOP** — log entry non emessa.
 
 ## Regole inviolabili (R.S1–R.S8, PATTERN §18.4)
 
@@ -206,100 +230,11 @@ Appendere l'output nel riepilogo wave in chat. Vedi [[token-ledger]].
   serializza le append, mai due agent scrivono nello stesso turno.
 - **R.S2**: Conflict-free su `code_path` — `partition()` lo garantisce.
 - **R.S3**: Cap `max_parallel` (default 4).
-- **R.S4**: Gate umano sopra `parallel_gate_threshold` (default 3).
+- **R.S4**: Gate umano quando il fan-out effettivo `F = Σ (1 + M_i)` raggiunge `parallel_gate_threshold` (default 3).
 - **R.S5**: Ciclo in `depends_on` → ABORT, no auto-fix.
 - **R.S6**: Re-scheduling idempotente — DAG ricostruito da zero ogni run.
 - **R.S7**: Fallimento di un sub-agent non rollba gli altri.
 - **R.S8**: VCS sempre serializzato — coda di `vcs-handoff` a fine wave.
-
-## Dominio `visual-oracle` (v2.17)
-
-La verifica visiva ([`visual-oracle-protocol`](./visual-oracle-protocol.md)) sui TSK FE è
-candidata alla wave quando `scheduler.domains.visual-oracle: true` (default `true` se
-`fe_correctness.enabled: true`, altrimenti no-op).
-
-**Inquadramento: sub-step di L2 (develop), NON un nuovo livello DAG.** Il visual oracle gira
-logicamente dopo la Fase 4 di `dev-protocol` (build/typecheck verde) e prima della Fase 5
-(handoff a `done`), cioè dentro L2 e prima di L3 (review). Parallelizzazione:
-
-- **Cross-TSK → parallel**: TSK FE distinti possono essere verificati in wave (stessa logica
-  di develop, cap `max_parallel`).
-- **Same-TSK → serial**: gli iter dello stesso TSK (iter N+1 dopo `conditional`) sono
-  serializzati — il report `<TSK-id>-visual-iter-<N>` è single-writer per TSK (analogo a
-  `review` e a `visual_status`).
-- **Effetto sul DAG**: non aumenta il numero di livelli; estende la durata effettiva di L2 per
-  i TSK FE. Lo scheduler continua a vedere L1 → L2 (develop, ora con visual-oracle come
-  sub-step) → L3 (review) → L4 (publish/sync), invariati.
-
-## Dominio `a11y` (v2.18, EP-007)
-
-Lo scan di accessibilità ([`accessibility-testing-protocol`](./accessibility-testing-protocol.md),
-tool [`a11y-scan.sh`](../tools/a11y-scan.sh)) sui TSK FE è candidato alla wave quando
-`scheduler.domains.a11y: true` (default `false`, opt-in R.P3; richiede
-`factory.config.yaml.a11y.enabled: true`, altrimenti no-op). **Inquadramento: sub-step di L2
-(develop) in Modalità 2 (batch post-Develop, qa-dev), oppure operazione canonica autonoma in
-Modalità 3 (`/a11y`, a11y-specialist) — NON un nuovo livello DAG.** Parallelizzazione:
-
-- **Cross-TSK → parallel**: lo scan a11y su TSK FE distinti è parallelizzabile (ogni TSK scrive
-  il proprio report `code_quality/reports/<TSK-id>-a11y-iter-<N>` e il campo `a11y_status`, no
-  shared state).
-- **Same-TSK → serial**: gli iter dello stesso TSK sono serializzati — `a11y_status` è
-  single-writer per TSK (ADR-014 §Rationale 6: scrive solo l'agente che esegue lo scan;
-  fe-dev Modalità 1 ha priorità, qa-dev non sovrascrive).
-- **Composizione con `visual-oracle`**: in Modalità 1 (a11y inline in visual-oracle Fase 3-bis,
-  gated da `fe_correctness.checks: [axe-a11y]`) lo scan gira dentro la Visual Verification. In
-  Modalità 2 a11y e `ux-ui-review` girano in parallel sullo stesso TSK FE done senza contesa
-  (campi frontmatter distinti: `a11y_status` vs `ux_ui_status`).
-- **Effetto sul DAG**: non aumenta i livelli; gira su qualsiasi topology (anche `plan-only`).
-  Regola di neutralità invariante: il report include sempre `manual_checks` (N ≥ 1), mai
-  conformità su soli `automated_findings`.
-
-## Dominio `ux-ui-review` (v2.18, EP-008)
-
-La review UX/UI ([`ux-ui-review-protocol`](./ux-ui-review-protocol.md), o agente `ux-ui-reviewer`
-se `ux_ui.agents.reviewer: true`) sui TSK FE è candidata alla wave quando
-`scheduler.domains.ux-ui-review: true` (default `false`, opt-in R.P3; richiede
-`factory.config.yaml.ux_ui.enabled: true`, altrimenti no-op). **Inquadramento: sub-step di L2
-(develop), NON un nuovo livello DAG** — identico a `visual-oracle` (ADR-019 §Punto 3). Gira
-logicamente dopo la Fase 4-bis Visual Verification e prima della Fase 5. Parallelizzazione:
-
-- **Cross-TSK → parallel**: review su TSK FE distinti parallelizzabile (cartella isolata
-  `code_quality/reports/<TSK-id>-uxui-review-iter-<N>/`, no shared state).
-- **Same-TSK → serial**: gli iter dello stesso TSK (loop bounded da `ux_ui.max_iterations`)
-  sono serializzati — `ux_ui_status` e il report sono single-writer per TSK (analogo a `review`,
-  `visual_status`, `a11y_status`).
-- **Composizione con `visual-oracle`**: la `ux-ui-review` attende `visual_status` non-pending.
-  Se `visual_status: reject` → SKIPPED (no point a revisionare un rendering rotto). Se
-  `conditional` → può girare in parallel al loop visual oracle (ottimizzazione ADR-019
-  §Rationale 7). Ordering: `develop → visual-oracle → ux-ui-review → code-review`.
-- **Sotto-capability Design (`ux-ui-design`)**: **off-DAG** (no dominio scheduler dedicato,
-  ADR-020 §C). Invocata umano-driven via `/ux-ui-design <brief>`; il deliverable diventa input
-  «pre-TSK» di un TSK FE futuro tramite il campo frontmatter `ui_design_spec: <path>`
-  (single-writer TPM).
-- **Effetto sul DAG**: non aumenta i livelli; estende la durata effettiva di L2 per i TSK FE
-  quando `ux_ui.enabled: true`.
-
-## Dominio `functional-oracle` (v2.20, EP-018)
-
-Il Functional Oracle ([`functional-oracle-protocol`](./functional-oracle-protocol.md), esecutore
-`qa-dev` in modalità functional-oracle, fallback `fe-dev` ADR-067 §A) sui TSK FE è candidato
-alla wave quando `scheduler.domains.functional-oracle: true` (abilitato automaticamente quando
-`factory.config.yaml.fe_correctness.functional_oracle.enabled: true`, ADR-066). **Inquadramento:
-sub-step di L2 (develop), NON un nuovo livello DAG** — analogo a `visual-oracle` e `ux-ui-review`.
-Gira dopo la Fase 4-ter UX/UI Review e prima della Fase 5. Parallelizzazione:
-
-- **Cross-app → parallel**: oracle su app distinte (code_path diversi) parallelizzabile — nessuno
-  shared state tra factory diverse.
-- **Same-app → serial**: gli iter dello stesso app/TSK (loop bounded da
-  `fe_correctness.functional_oracle.max_iterations`) sono serializzati — `functional_status` e
-  il report sono single-writer per TSK (ADR-066).
-- **Composizione con `ux-ui-review`**: il functional oracle attende `ux_ui_status` non-pending
-  (e `visual_status` non-pending). Ordering completo con tutti gli opt-in attivi:
-  `develop → visual-oracle → ux-ui-review → functional-oracle → code-review`.
-- **Verdict fail-closed**: il critic LLM è advisory sul trace — **mai** nel path pass/fail
-  (ADR-065). Solo le asserzioni binarie determinano il verdict.
-- **Effetto sul DAG**: non aumenta i livelli; estende la durata effettiva di L2 per i TSK FE
-  quando `fe_correctness.functional_oracle.enabled: true`.
 
 ## Quando NON eseguire (short-circuit)
 
@@ -309,35 +244,138 @@ Gira dopo la Fase 4-ter UX/UI Review e prima della Fase 5. Parallelizzazione:
 - `topology: knowledge-only` o `plan-only` → no L5 → niente da parallelizzare
   a livello develop (ma ingest e lint paralleli restano possibili).
 
-## Esempio di esecuzione (dry-run su sprint con 5 TSK)
+---
 
-Input candidates:
-```
-TSK-001 [be, S, P0] depends_on=[]            code_path=[src/db/**]
-TSK-002 [fe, S, P0] depends_on=[]            code_path=[web/src/login/**]
-TSK-003 [be, M, P0] depends_on=[TSK-001]     code_path=[src/auth/**]
-TSK-004 [be, S, P1] depends_on=[TSK-001]     code_path=[src/auth/handlers/**]
-TSK-005 [qa, M, P0] depends_on=[TSK-003,TSK-004,TSK-002] code_path=[tests/e2e/**]
+## Analytics Instrumentation (opt-in v2.19+)
+
+**Gate**: `analytics.dogfooding.enabled: true` AND `analytics.granularity` in `{wave, tool}`.
+SE `dogfooding.enabled: false` (default factory derivate): EARLY RETURN — 0 side effect.
+SE `granularity: tsk`: wave events skipped.
+
+**Nessun nuovo dominio scheduler**: i punti di iniezione wave sono inline nelle Fasi 4 e 5.
+NON è aggiunto un dominio `analytics:` per EP-013 (contrariamente a EP-009). Pattern diverso.
+**Single-writer**: tool `record-event.py` (ADR-039 §B). **PII invariante**: payload
+allowlist-compliant (ADR-040 §A).
+
+> **TRIGGER**: quando `analytics.dogfooding.enabled: true`, leggi
+> `.claude/skills/references/scheduler-analytics-instrumentation.md` per i payload JSON
+> dei 3 punti di iniezione e il volume stimato.
+> In sua assenza: **STOP** analytics instrumentation — non emettere payload parziali.
+
+---
+
+## Temporal Budget Hook (opt-in v2.19, EP-014)
+
+> **Gated**: `temporal.budget.enabled: true`. A flag spento questa sezione è no-op:
+> wave plan senza campi budget, comportamento identico v2.18 (R.P3).
+
+**Invarianti**:
+- `estimated_remaining` espone sempre P50/P85/P95, mai numero puntuale.
+- `parallel-scheduling` è l'**unico writer** di `token_budget`/`elapsed`/`estimated_remaining`.
+  Il governor (skill `temporal-budget-governor`) è read-only sul wave plan (ADR-044 §G).
+- Wave plan **immutabile post-gate**: solo `elapsed` cresce a ogni `state: finished`.
+
+> **TRIGGER**: quando `temporal.budget.enabled: true`, leggi
+> `.claude/skills/references/scheduler-temporal-budget.md` per lo schema YAML esteso,
+> i 3 metodi di calcolo `token_budget` e il template del messaggio gate umano.
+> In sua assenza: **STOP** temporal budget hook — non estendere il wave plan.
+
+---
+
+## Temporal Awareness Integration (opt-in v2.18+, EP-011 ADR-028/029/030/031)
+
+Sezione trasversale al parallel-scheduling: EP-011 non introduce un nuovo dominio scheduler
+(come `analytics` in EP-009 o `a11y` in EP-007) — è una **capability trasversale** attivata
+per flag su TSK e config, non un nuovo livello DAG. Documentazione qui per centralità del
+single-source `parallel-scheduling.md` sull'algoritmo `is_state_machine_active`.
+
+### Policy di attivazione State Machine
+
+Algoritmo `is_state_machine_active(tsk_frontmatter, config)` — verbatim ADR-029 §C:
+
+```python
+def is_state_machine_active(tsk, config):
+    # 1. Master switch OFF → False (R.P3)
+    if not config.temporal.enabled: return False
+    if not config.temporal.state_machine.enabled: return False
+
+    # 2. Override per-TSK (prevale sempre sulla policy globale)
+    if tsk.frontmatter.get("temporal_state") is True:  return True
+    if tsk.frontmatter.get("temporal_state") is False: return False
+
+    # 3. Policy globale
+    policy = config.temporal.state_machine.activation_policy  # default "estimate-xl"
+    if policy == "estimate-xl":
+        return tsk.frontmatter.get("estimate") == "XL"
+    if policy == "always":
+        return True
+    if policy == "explicit-only":
+        return False  # solo override per-TSK
+    raise ValueError(f"activation_policy non valida: {policy}")  # fail-loud ENUM
 ```
 
-E_dep:
-```
-TSK-001 → TSK-003
-TSK-001 → TSK-004
-TSK-003 → TSK-005
-TSK-004 → TSK-005
-TSK-002 → TSK-005
-```
+| Scenario | Risultato |
+|---|---|
+| `temporal.enabled: false` (default) | `False` — R.P3 no-op |
+| `temporal_state: true` nel frontmatter TSK | `True` — prevale sempre |
+| `temporal_state: false` nel frontmatter TSK | `False` — prevale sempre |
+| `activation_policy: estimate-xl` + `estimate: XL` | `True` |
+| `activation_policy: estimate-xl` + `estimate: M` | `False` |
+| `activation_policy: always` | `True` (qualunque estimate) |
+| `activation_policy: explicit-only` | `False` (senza override per-TSK) |
+| `activation_policy: <valore_non_valido>` | **fail-loud** ENUM error |
 
-E_conf:
-```
-{TSK-003, TSK-004} (overlap src/auth/** ∩ src/auth/handlers/**)
-```
+### Validation cross-config al boot scheduler (ADR-028 §G, ADR-029 §C)
 
-Levels:
-- Level 0: TSK-001, TSK-002 → no conflict → 1 group di 2 → parallel
-- Level 1: TSK-003, TSK-004 → conflict → 2 group di 1 ciascuno → serial fra loro
-- Level 2: TSK-005 → 1 group di 1 → solo
+Unico punto di validation cross-config aggregato per EP-011. Eseguita allo start scheduler se
+`temporal.enabled: true`:
 
-Plan: 4 wave (Level 0 parallel; Level 1.a; Level 1.b; Level 2).
-Wall-clock saved: 1 wave eliminato dal parallelismo del Level 0.
+| Condizione | Severity | Azione |
+|---|---|---|
+| `temporal_state: false` su TSK XL senza `notes:` | WARNING-only | Segnala in chat; non blocca |
+| `temporal_state: true` su TSK XS/S | INFO-only | Segnala; attivazione forzata ok |
+| `temporal.state_machine.source: events` AND `analytics.measurement.enabled: false` | **fail-loud** | STOP «temporal.state_machine.source: events richiede analytics.measurement.enabled: true» — ADR-028 §G |
+
+### Lifecycle state file in modalità standalone (ADR-028 §B.1)
+
+Quando `is_state_machine_active() == True` e `source: standalone`:
+
+1. **Kickoff TSK** (`todo → in_progress`): la skill/agente possessor crea
+   `management/state/<TSK-id>.json` con `history[]` inizializzata dai `pending_steps[]` del
+   piano TSK come entry con `status: pending`.
+2. **Transizioni step**: skill possessor aggiorna entry in history ad ogni cambio stato
+   (`pending → in_progress → completed|blocked`). Append-only enforced (ADR-028 §B.1).
+3. **Handoff fra agenti**: chi prende il TSK aggiunge la prossima entry e diventa single-writer.
+4. **Chiusura TSK** (`status: done`): ultima entry → `completed`. File resta in
+   `management/state/` (versionato per audit, ADR-028 §A).
+
+### Integrazione con Temporal Handoff Block (ADR-031)
+
+Se `temporal.handoff_protocol.enabled: true` AND State Machine attiva:
+- `completed_steps[]` nel Handoff Block = proiezione di `history[]` filtrata per `status: completed`.
+- `pending_steps[]` = proiezione di `history[]` filtrata per `status: pending`.
+- Single source of truth = state file `management/state/<TSK-id>.json` (ADR-028 §B).
+- Il Handoff Block **non duplica dati** — li legge dal state file.
+
+**Coupling con il wave dispatch**: il Temporal Handoff Block è **opzionale** dal punto di vista
+del dispatch (backward compat R.P3). Il wave dispatch procede **indipendentemente** dalla presenza
+del blocco nel payload di ritorno. Se presente, l'Orchestrator lo consuma per aggiornare
+`session_context`; se assente, il dispatch non è bloccato (warn solo se Check 4t gato attivo).
+Schema del blocco in `dev-handoff.md`/`vcs-handoff.md` — non inline nel scheduler.
+
+### Assenza di nuovo dominio scheduler
+
+EP-011 **non introduce** un dominio scheduler dedicato (es. `temporal: true/false` nei
+`scheduler.domains`). Rationale: la Temporal Awareness è una capability trasversale che:
+- Non introduce nuovi agenti o tipi di TSK nel DAG.
+- Non cambia la struttura degli antichain o la partizione delle wave.
+- Si attiva/disattiva per-TSK tramite `is_state_machine_active()`, invisibile allo scheduler.
+
+Pattern diverso da `analytics` (EP-009, dominio separato) o `a11y` (EP-007, sub-step FE):
+EP-011 estende il **comportamento interno** degli agenti esistenti, non il topology del DAG.
+
+### Cross-link
+
+ADR-028 (state file schema + standalone/events) | ADR-029 (activation policy) |
+ADR-030 (time semantics) | ADR-031 (handoff block) |
+[[temporal-awareness-multiagent-patterns]] §Pattern 3 + §Pattern 4.

@@ -152,3 +152,66 @@ come `type: "import-divergence"`.
   passate §19.3).
 - Decidere quale regola applicare — quello è scope del code-reviewer dopo aver letto
   `stack_descriptor.ruleset_id`.
+
+---
+
+## SSR Framework Detection (EP-030, v2.22)
+
+> **Precondizione**: questa sezione viene eseguita SOLO se `fe_correctness.ssr_aware.enabled: true`
+> in `factory.config.yaml`. Se il flag è `false` (default), la sezione è saltata interamente:
+> `ssr_context` non viene emesso e l'operazione è no-op totale. Nessun effetto su code-reviewer
+> o repo-sync (callers esistenti non invocano la sezione SSR).
+
+### Output schema `ssr_context`
+
+Emesso come campo aggiuntivo dell'output stack-detector quando la precondizione è soddisfatta:
+
+```json
+{
+  "framework": "nextjs-app-router | nextjs-pages-router | nuxt3 | remix | sveltekit | none | unknown-ssr",
+  "rendering_mode": "ssr | csr",
+  "router_type": "app | pages | null",
+  "revalidation_support": true
+}
+```
+
+I 4 campi sono sempre presenti quando `ssr_context` viene emesso: `framework`,
+`rendering_mode`, `router_type` (null se non applicabile), `revalidation_support`.
+
+### Regole di rilevazione (priority order)
+
+Le regole si applicano in ordine: la **prima che matcha determina il framework** (non si combinano).
+`framework.auto` in `factory.config.yaml` attiva questa priority chain; un valore esplicito
+(es. `framework: nextjs-app-router`) salta la detection e usa il valore dichiarato.
+
+| # | Framework | Heuristic (AND tra i criteri della stessa riga) | Output |
+|---|---|---|---|
+| 1 | **Next.js App Router** | Cartella `app/` presente nella root del progetto + almeno un file `page.tsx` o `layout.tsx` nella cartella `app/` | `{framework: "nextjs-app-router", rendering_mode: "ssr", router_type: "app", revalidation_support: true}` |
+| 2 | **Next.js Pages Router** | Cartella `pages/` presente nella root + file `_app.tsx` o `_document.tsx` nella cartella `pages/` | `{framework: "nextjs-pages-router", rendering_mode: "ssr", router_type: "pages", revalidation_support: true}` |
+| 3 | **Nuxt 3** | File `nuxt.config.ts` nella root del progetto + dipendenza `nuxt` con versione `>= 3` in `package.json` | `{framework: "nuxt3", rendering_mode: "ssr", router_type: null, revalidation_support: false}` |
+| 4 | **Remix** | File `remix.config.js` nella root, OPPURE file `vite.config.ts` nella root con stringa `remix` nel contenuto (plugin remix) | `{framework: "remix", rendering_mode: "ssr", router_type: null, revalidation_support: false}` |
+| 5 | **SvelteKit** | File `svelte.config.js` nella root + dipendenza `@sveltejs/kit` in `package.json` | `{framework: "sveltekit", rendering_mode: "ssr", router_type: null, revalidation_support: false}` |
+| 6 | **None** | Nessuna delle regole 1-5 matcha | `{framework: "none", rendering_mode: "csr", router_type: null, revalidation_support: false}` — `ssr_aware` è no-op, nessuno scenario SSR generato da `qa-dev` |
+
+**Fallback ambiguo**: se i file heuristic sono presenti ma incongruenti (es. presenza
+contemporanea di `app/page.tsx` e `pages/_app.tsx`, o `nuxt.config.ts` con versione non
+determinabile), emetti:
+
+```json
+{
+  "framework": "unknown-ssr",
+  "rendering_mode": "ssr",
+  "router_type": null,
+  "revalidation_support": false
+}
+```
+
+Il fallback `unknown-ssr` è conservativo: assume SSR ma non emette scenari specializzati
+che richiedono conoscenza del router. `qa-dev` produce solo scenari `javascript_enabled: false`
+generici (nessuno scenario ISR, nessuno scenario router-specific).
+
+### Idempotenza
+
+La rilevazione SSR è **read-only**: non modifica alcun file del progetto analizzato.
+Ogni invocazione con lo stesso filesystem produce lo stesso `ssr_context`
+(deterministico via file presence check, senza sampling randomico).

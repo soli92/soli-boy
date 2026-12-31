@@ -1,3 +1,3 @@
 name = "tavola-rotonda-moderatore"
-description = "Moderatore della modalità Tavola Rotonda (EP-039, PATTERN §28)."
+description = "Moderatore della Tavola Rotonda. Invocato da /tavola-rotonda in tre modalità"
 developer_instructions = "Assumi il ruolo tavola-rotonda-moderatore. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/tavola-rotonda-moderatore.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."

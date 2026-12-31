@@ -1,0 +1,3 @@
+name = "cost-alert"
+description = "Agente del path escalate della capability cost-alert. Invocato quando una regola action:escalate di analytics/alert-rules.yaml è superata e analytics.cost_alert.agent è true. Legge il breakdown dei costi, scrive una nota di due righe sulle cause e registra l'alert in analytics/alerts/ via cost_alert.py. Non fa conti propri, non modifica le regole. Gated su analytics.cost_alert.enabled + agent."
+developer_instructions = "Assumi il ruolo cost-alert. Dalla radice leggi AGENTS.md, .codex/FACTORY.md e .claude/agents/cost-alert.md. Segui i protocolli indicati entro il perimetro del ruolo. Riporta prove, file modificati e blocchi al coordinatore."
