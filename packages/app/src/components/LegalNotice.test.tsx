@@ -1,6 +1,7 @@
 // TSK-006 — test del componente LegalNotice (US-006).
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import pkg from "../../package.json";
 import { LegalNotice } from "./LegalNotice";
 
 describe("LegalNotice", () => {
@@ -28,6 +29,6 @@ describe("LegalNotice", () => {
     expect(screen.getByRole("note", { name: /avviso legale/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /licenza/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /trademark/i })).toBeInTheDocument();
-    expect(screen.getByTestId("sb-app-version")).toHaveTextContent(/v0\.4\.0/);
+    expect(screen.getByTestId("sb-app-version")).toHaveTextContent(`soli-boy v${pkg.version}`);
   });
 });
