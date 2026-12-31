@@ -64,8 +64,8 @@ Workflow: [`.github/workflows/release-desktop.yml`](../../.github/workflows/rele
 3. Rendilo eseguibile e avvialo:
 
 ```bash
-chmod +x Soli-Boy-0.4.0-linux-x86_64.AppImage
-./Soli-Boy-0.4.0-linux-x86_64.AppImage
+chmod +x Soli-Boy-0.5.0-linux-x86_64.AppImage
+./Soli-Boy-0.5.0-linux-x86_64.AppImage
 ```
 
 Su PR/main, l'artifact `soli-boy-desktop-linux` è disponibile nella run Actions del job **Desktop Linux AppImage**.
