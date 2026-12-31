@@ -105,7 +105,7 @@ async function bringToPaused(page: import("@playwright/test").Page): Promise<voi
 // ---------------------------------------------------------------------------
 
 test.describe("TSK-104 AC1 — Visual oracle: HUD multi-tema x multi-stato x multi-viewport", () => {
-  // Stato idle: navigazione senza interazione, schermo caricato, HUD "Premi Avvia"
+  // Stato idle: navigazione senza interazione, schermo caricato, HUD "Carica una ROM"
   for (const vp of VIEWPORTS) {
     test(`[${CANONICAL_THEME}] [${vp.name}] stato idle: HUD leggibile, nessun overlay pausa`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -114,7 +114,7 @@ test.describe("TSK-104 AC1 — Visual oracle: HUD multi-tema x multi-stato x mul
 
       const hud = hudContainer(page);
       await expect(hud).toBeVisible();
-      await expect(hudLiveState(page)).toContainText("Premi Avvia");
+      await expect(hudLiveState(page)).toContainText("Carica una ROM");
       await expect(page.getByTestId("pause-overlay")).not.toBeVisible();
       await expect(page.getByRole("button", { name: /avvia/i })).toBeVisible();
     });
@@ -128,7 +128,7 @@ test.describe("TSK-104 AC1 — Visual oracle: HUD multi-tema x multi-stato x mul
 
       const hud = hudContainer(page);
       await expect(hud).toBeVisible();
-      await expect(hudLiveState(page)).toContainText("Premi Avvia");
+      await expect(hudLiveState(page)).toContainText("Carica una ROM");
     });
   }
 

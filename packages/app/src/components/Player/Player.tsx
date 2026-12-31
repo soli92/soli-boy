@@ -24,8 +24,8 @@
 // Monta il viewport di gioco e avvia l'esecuzione tramite CoreWrapper (ADR-003).
 // L'EmulatorEngine (EmulatorJS in runtime) è iniettato → componente testabile.
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-// TSK-144 (EP-020 Wave B P1) — solids components: Button/Badge shadcn-ui.
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Gamepad2, Maximize, Minimize, Pause, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 // TSK-062 — Gamepad detection: auto-hide TouchOverlay quando un controller BT è connesso.
@@ -57,7 +57,8 @@ import {
 // TSK-060 / TSK-061 — TouchOverlay: D-pad + pulsanti virtuali + config persistita (US-026/US-027).
 import type { InputMapping } from "../../domain/input-mapping";
 import type { ConfigPort } from "../../storage/port";
-import { TouchOverlay } from "../TouchOverlay/TouchOverlay";
+import { TouchOverlay, isTouchDevice } from "../TouchOverlay/TouchOverlay";
+import { cn } from "@/lib/utils";
 
 /**
  * Operazioni SRAM (salvataggio in-game/batteria, US-017) consumate dal Player
@@ -83,6 +84,12 @@ const HUD_STATE_LABELS: Record<"idle" | "loaded" | "running" | "paused", string>
 };
 const HUD_TITLE_IDLE = "Nessun gioco selezionato";
 
+/** Stato mostrato finché non c'è una ROM: "Premi Avvia" sarebbe un invito a vuoto. */
+const HUD_NO_GAME = "Carica una ROM";
+
+/** Larghezza fissa: "Avvia", "Pausa" e "Riprendi" occupano lo stesso spazio. */
+const PRIMARY_CONTROL = "h-12 w-full min-w-32";
+
 export interface PlayerProps {
   /** Engine di emulazione (EmulatorJS in runtime). */
   engine: EmulatorEngine;
@@ -90,6 +97,11 @@ export interface PlayerProps {
   rom: LoadOptions;
   /** Titolo mostrato nell'HUD. */
   title?: string;
+  /**
+   * Contenuto accanto allo schermo (sotto, su finestre strette) quando non c'è il
+   * pannello dei save state: l'invito a caricare una ROM.
+   */
+  aside?: ReactNode;
   /**
    * TSK-036 — preferenze video (scala + aspect). Se passate, il componente è
    * "controllato" dall'esterno (utile quando la composizione applicativa
@@ -187,6 +199,7 @@ export function Player({
   engine,
   rom,
   title,
+  aside,
   videoSettings,
   videoConfigPort,
   saveService,
@@ -276,7 +289,12 @@ export function Player({
     }
   }
 
+  // Un avvio alla volta: toccare "Avvia" mentre l'avvio automatico sta ancora
+  // caricando la ROM la caricherebbe due volte, e il motore va in errore.
+  const launchingRef = useRef(false);
   async function handlePlay() {
+    if (launchingRef.current) return;
+    launchingRef.current = true;
     setError(null);
     try {
       // TSK-022 / TSK-041: passa al motore l'HOST DEDICATO (React-vuoto) e non
@@ -316,6 +334,8 @@ export function Player({
       setState(wrapper.currentState);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      launchingRef.current = false;
     }
   }
 
@@ -421,6 +441,12 @@ export function Player({
   const running = state === "running";
   const paused = state === "paused";
 
+  // Senza una ROM vera non c'è nulla da avviare né da comandare.
+  const hasGame = rom.rom.size > 0;
+  const touchControls = inputMapping !== undefined && hasGame && isTouchDevice();
+  const hudLabel = hasGame ? HUD_STATE_LABELS[state] : HUD_NO_GAME;
+  const hasSidePane = saveService !== undefined || Boolean(aside);
+
   const fsLabel = fullscreen.isFullscreen
     ? "Esci da schermo intero"
     : "Schermo intero";
@@ -430,9 +456,20 @@ export function Player({
   const scopeId = screenId.replace(/[^a-zA-Z0-9_-]/g, "");
 
   return (
-    <section className="sb-player">
-      <div className="sb-play-row">
-        <div className="sb-play-main">
+    <section
+      className="sb-player"
+      aria-label="Gioco"
+      data-touch={touchControls ? "true" : "false"}
+    >
+      <div
+        className={cn(
+          "sb-play-row mx-auto grid items-start gap-4 medium:gap-6",
+          hasSidePane
+            ? "max-w-[100rem] two-pane:grid-cols-[minmax(0,1fr)_22.5rem]"
+            : "max-w-6xl",
+        )}
+      >
+        <div className="sb-play-main flex min-w-0 flex-col items-center gap-3">
       {/* TSK-036 — regola scoped per il <canvas> reso dall'adapter all'interno
           del contenitore `.sb-screen`. width/height a 100% per riempire il
           box, object-fit dipende dall'aspect scelto (contain | fill).
@@ -471,8 +508,7 @@ export function Player({
           display: block;
         }
         /* TSK-103 — Overlay icona pausa (UX-019): centrato sopra il canvas,
-           non interagibile, opacity ~0.6, font-size ≥48px. Usa il token di
-           testo primario di SoliDS con fallback bianco. */
+           non interagibile. */
         .sb-screen[data-video-scope="${scopeId}"] .sb-pause-overlay {
           position: absolute;
           inset: 0;
@@ -480,11 +516,6 @@ export function Player({
           align-items: center;
           justify-content: center;
           pointer-events: none;
-          font-size: 96px;
-          line-height: 1;
-          opacity: 0.6;
-          color: var(--sd-color-text-primary, #f0e9ff);
-          text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
         }
         ${
           // F-037-03: la regola dell'overlay viene serializzata SOLO quando il
@@ -508,53 +539,6 @@ export function Player({
         }`
             : ""
         }
-        /* TSK-106 — Layout slot fissi controlli Player (US-055 / UX-020).
-           3 slot grid nominali (primary|secondary|fullscreen), sempre presenti
-           nel DOM. Bottoni non applicabili: visibility:hidden (NON display:none)
-           per preservare spazio + aria-hidden/tabIndex=-1 per l'a11y tree
-           (jsdom non computa visibility da <style> iniettato — i test usano
-           aria-hidden come contratto). Token @soli92/solids: --sd-space-sm. */
-        .sb-player-controls {
-          display: grid;
-          grid-template-columns: auto auto auto;
-          grid-template-areas: "primary secondary fullscreen";
-          gap: var(--sd-space-sm, 0.5rem);
-          justify-content: start;
-          align-items: center;
-        }
-        /* TSK-174 (US-109 / EP-022) — P2-09 audit finding: su desktop wide
-           (>= lg, 1024px) il .sb-player-layout centra la .sb-screen
-           (align-items:center) mentre i controlli restavano justify-start,
-           creando disallineamento visivo tra HUD / screen (centrati) e la
-           barra controlli (ancorata a sinistra della .sb-play-main). Override
-           justify-content:center limitato al viewport desktop lg per:
-           - preservare il layout mobile portrait (controls a sinistra della
-             colonna, comportamento invariato — nessuna regressione TSK-167);
-           - preservare il layout landscape non-fullscreen (nessuna media query
-             specifica: la regola base resta attiva finche la viewport e
-             sotto 1024px, coerente con landscape su mobile/tablet piccolo);
-           - non alterare marker DOM stabili (proto-root, theme-switcher,
-             sb-privacy-section, sb-legal-card) → ep021-visual-fidelity.e2e.ts
-             resta verde (nessuna modifica JSX).
-           NB: NON usare backtick attorno a token CSS in questo commento — il
-           blocco vive dentro un template literal JS (tag style con
-           interpolazione tagged), i backtick chiuderebbero prematuramente
-           la template string TS. */
-        @media (min-width: 1024px) {
-          .sb-player-controls {
-            justify-content: center;
-          }
-        }
-        .sb-player-controls > .sb-slot {
-          display: flex;
-          align-items: center;
-        }
-        .sb-player-controls > .sb-slot-primary { grid-area: primary; }
-        .sb-player-controls > .sb-slot-secondary { grid-area: secondary; }
-        .sb-player-controls > .sb-slot-fullscreen { grid-area: fullscreen; }
-        /* TSK-144 — placeholder invisibile ora via utility Tailwind "invisible"
-           (applicata inline sull'elemento). Selettore CSS legacy rimosso perche
-           i bottoni sono ora componenti Button shadcn (no piu .sb-btn class). */
       `}</style>
       {/*
         Variante B — .sb-player-layout: wrapper che gestisce i tre layout:
@@ -566,19 +550,17 @@ export function Player({
         in fullscreen è figlio diretto di .sb-screen per restare nel fullscreen context.
       */}
       <div
-        className={[
-          "sb-player-layout",
-          fullscreen.isFullscreen ? "sb-player-fullscreen" : "",
-        ].filter(Boolean).join(" ")}
+        className={cn(
+          // In verticale i figli partecipano direttamente alla colonna: schermo,
+          // comandi, poi i tasti virtuali in fondo, a portata di pollice.
+          "sb-player-layout contents landscape:relative landscape:flex landscape:w-full landscape:justify-center",
+          fullscreen.isFullscreen && "sb-player-fullscreen",
+        )}
         data-fullscreen={fullscreen.isFullscreen ? "true" : "false"}
       >
         <div
           ref={screenRef}
-          // TSK-144 — invarianti game (position:relative, aspect-ratio 16/10,
-          // overflow:hidden) espressi via Tailwind utilities; classe `.sb-screen`
-          // preservata per compat con CSS scoped runtime (data-video-scope) e
-          // test selettori (e2e `.sb-screen canvas`, videoSettings, filter).
-          className="sb-screen relative overflow-hidden rounded-md border border-border bg-[var(--sd-screen-bg)] flex items-center justify-center"
+          className="sb-screen flex shrink-0 items-center justify-center overflow-hidden rounded-corner-lg border border-outline-variant bg-scrim"
           role="img"
           aria-label="Schermo di gioco"
           data-state={state}
@@ -607,24 +589,35 @@ export function Player({
               vicino al viewport WASM. */}
           <div
             id="sb-canvas-status"
-            className="sb-canvas-status"
+            className="sb-canvas-status sr-only"
             role="status"
             aria-live="polite"
             aria-atomic="true"
             data-testid="sb-canvas-status"
           >
-            Gioco corrente: {title ?? HUD_TITLE_IDLE} — {HUD_STATE_LABELS[state]}
+            Gioco corrente: {title ?? HUD_TITLE_IDLE} — {hudLabel}
           </div>
           {/* TSK-103 — Overlay icona pausa (UX-019): elemento puramente visivo
               centrato sopra il canvas quando `state === "paused"`. aria-hidden
               perché il cambio di stato è già annunciato dall'HUD aria-live. */}
           {paused && (
             <div
-              className="sb-pause-overlay"
+              className="sb-pause-overlay bg-scrim/50"
               aria-hidden="true"
               data-testid="pause-overlay"
             >
-              ⏸
+              <span className="flex size-20 items-center justify-center rounded-corner-full bg-primary text-primary-foreground">
+                <Pause className="size-10 fill-current" />
+              </span>
+            </div>
+          )}
+          {/* Schermo spento: segnaposto visivo. Lo stato è già annunciato dall'HUD. */}
+          {idle && (
+            <div
+              className="absolute inset-0 flex items-center justify-center bg-surface-container-highest text-on-surface-variant"
+              aria-hidden="true"
+            >
+              <Gamepad2 className="size-16 short:size-12" strokeWidth={1.5} />
             </div>
           )}
           {/* TSK-037 — Overlay scanline (US-022): reso solo con filter=scanline.
@@ -642,7 +635,7 @@ export function Player({
               i figli diretti nel rendering fullscreen). Comportamento INCREMENT 3
               invariato: position:absolute; inset:0 ancorato al viewport di gioco.
               Montato solo se la composizione App inietta `inputMapping`. */}
-          {inputMapping && fullscreen.isFullscreen && (
+          {inputMapping && hasGame && fullscreen.isFullscreen && (
             <TouchOverlay
               core={rom.core}
               inputMapping={inputMapping}
@@ -662,7 +655,7 @@ export function Player({
             Il componente riceve isFullscreen=false (default) per usare il layout
             in flusso (portrait) o landscape CSS.
             Montato solo in non-fullscreen e se `inputMapping` è presente. */}
-        {inputMapping && !fullscreen.isFullscreen && (
+        {inputMapping && hasGame && !fullscreen.isFullscreen && (
           <TouchOverlay
             core={rom.core}
             inputMapping={inputMapping}
@@ -674,150 +667,146 @@ export function Player({
           />
         )}
       </div>
-      {/* TSK-103 / TSK-116 — HUD user-facing (UX-018): titolo ROM + stato in
-          italiano. aria-live sul solo span stato (complementare al canvas status
-          che annuncia il contesto completo "Gioco corrente: …").
-          TSK-144 (EP-020) — layout HUD via Tailwind utilities + Badge solids
-          per lo stato (semantica invariante: role="status", aria-live, aria-atomic
-          preservati sul Badge esterno — vedi Player.hud.test.tsx). */}
-      <div
-        className="flex items-center justify-between text-xs text-muted-foreground font-mono px-2 py-1"
-        data-testid="sb-hud"
-        aria-label="Stato giocatore"
-      >
-        <span>{title ?? HUD_TITLE_IDLE}</span>
-        <Badge
-          variant="outline"
-          className="font-mono text-xs"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
+      {/* Barra del gioco: a sinistra titolo e stato (TSK-103/TSK-116: `aria-live`
+          sul solo stato), a destra i comandi. TSK-106: 3 slot sempre presenti, così
+          nessun pulsante cambia posto fra uno stato e l'altro. */}
+      <div className="sb-player-bar flex w-full flex-col gap-2 medium:flex-row medium:items-center medium:justify-between medium:gap-3">
+        <div
+          className="flex min-w-0 items-center justify-between gap-3 medium:flex-col medium:items-start medium:gap-1 short:flex-row short:items-center short:gap-3"
+          data-testid="sb-hud"
+          aria-label="Stato giocatore"
+          role="group"
         >
-          {HUD_STATE_LABELS[state]}
-        </Badge>
-      </div>
-      {/* TSK-106 — Container dei controlli con layout a slot fissi (US-055 AC1).
-          3 slot grid stabili: primary (Avvia/Pausa/Riprendi), secondary
-          (Arresta, vuoto in idle), fullscreen (sempre presente). Lo slot
-          primario contiene SEMPRE un bottone (mai placeholder), così la
-          posizione fisica del primario non cambia tra gli stati (AC2).
-          Lo slot secondary contiene un placeholder (visibility:hidden) in
-          idle, dove "Arresta" non è applicabile (AC3). Lo slot fullscreen è
-          invariato (sempre presente).
-          data-testid="player-controls" + data-slot per le asserzioni DOM dei
-          test (vedi Player.test.tsx — TSK-106). */}
-      <div
-        className="sb-player-controls"
-        data-testid="player-controls"
-        role="group"
-        aria-label="Controlli Player"
-      >
-        {/* Slot 1 — primary: Avvia (idle) | Pausa (running) | Riprendi (paused).
-            SEMPRE renderizzato come un singolo <button> reale (mai placeholder),
-            così la sua posizione fisica nel grid è invariante tra gli stati. */}
-        <div className="sb-slot sb-slot-primary" data-slot="primary">
-          {/* TSK-144 — mapping variant: Avvia/Riprendi = default (primary CTA),
-              Pausa = outline (azione secondaria durante running). */}
-          {idle && (
-            <Button
-              variant="default"
-              onClick={handlePlay}
-              data-action="play"
-            >
-              Avvia
-            </Button>
-          )}
-          {running && (
-            <Button
-              variant="outline"
-              onClick={handlePause}
-              data-action="pause"
-            >
-              Pausa
-            </Button>
-          )}
-          {paused && (
-            <Button
-              variant="default"
-              onClick={handleResume}
-              data-action="resume"
-            >
-              Riprendi
-            </Button>
-          )}
+          <span className="sd-type-title-medium max-w-full truncate text-on-surface">
+            {title ?? HUD_TITLE_IDLE}
+          </span>
+          <Badge
+            // Senza transizione: a metà cambio colore il testo perde contrasto.
+            className="transition-none"
+            variant={running ? "default" : "secondary"}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {hudLabel}
+          </Badge>
         </div>
-        {/* Slot 2 — secondary: Arresta (running/paused) | placeholder (idle).
-            In idle "Arresta" non è applicabile: rendo un placeholder con
-            visibility:hidden (preserva spazio del grid, NON display:none),
-            aria-hidden + tabIndex=-1 per escluderlo dall'a11y tree e dal tab
-            order. I test legacy che cercano "arresta" via getByRole restano
-            OK perché in idle il placeholder ha aria-hidden=true (e in
-            running/paused il bottone reale è renderizzato normalmente). */}
-        <div className="sb-slot sb-slot-secondary" data-slot="secondary">
-          {/* TSK-144 — Arresta = destructive; placeholder in idle usa la utility
-              Tailwind `invisible` (preserva lo spazio grid, vedi TSK-106 AC),
-              aria-hidden + tabIndex=-1 per escluderlo dall'a11y tree. */}
-          {!idle ? (
-            <Button
-              variant="destructive"
-              onClick={handleStop}
-              data-action="stop"
-            >
-              Arresta
-            </Button>
-          ) : (
+        <div
+          className="sb-player-controls flex w-full shrink-0 medium:w-auto items-center gap-1 rounded-corner-full bg-surface-container-high p-1"
+          data-testid="player-controls"
+          role="group"
+          aria-label="Controlli Player"
+        >
+          <div className="sb-slot sb-slot-primary flex-1" data-slot="primary">
+            {(idle || state === "loaded") && (
+              <Button
+                className={PRIMARY_CONTROL}
+                onClick={handlePlay}
+                disabled={!hasGame}
+                data-action="play"
+              >
+                <Play className="fill-current" aria-hidden="true" />
+                Avvia
+              </Button>
+            )}
+            {running && (
+              <Button
+                variant="tonal"
+                className={PRIMARY_CONTROL}
+                onClick={handlePause}
+                data-action="pause"
+              >
+                <Pause className="fill-current" aria-hidden="true" />
+                Pausa
+              </Button>
+            )}
+            {paused && (
+              <Button
+                className={PRIMARY_CONTROL}
+                onClick={handleResume}
+                data-action="resume"
+              >
+                <Play className="fill-current" aria-hidden="true" />
+                Riprendi
+              </Button>
+            )}
+          </div>
+          {/* In idle "Arresta" non è applicabile: resta il pulsante spento, fuori
+              dall'albero di accessibilità e dall'ordine di tabulazione. */}
+          <div className="sb-slot sb-slot-secondary" data-slot="secondary">
+            {!idle ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-12"
+                onClick={handleStop}
+                aria-label="Arresta"
+                title="Arresta"
+                data-action="stop"
+              >
+                <Square className="fill-current" aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-12"
+                data-slot-placeholder="true"
+                aria-hidden="true"
+                tabIndex={-1}
+                disabled
+              >
+                <Square className="fill-current" />
+              </Button>
+            )}
+          </div>
+          <div className="sb-slot sb-slot-fullscreen" data-slot="fullscreen">
             <Button
               type="button"
-              variant="destructive"
-              className="invisible"
-              data-slot-placeholder="true"
-              aria-hidden="true"
-              tabIndex={-1}
-              disabled
+              variant="ghost"
+              size="icon"
+              className="size-12"
+              onClick={handleFullscreenToggle}
+              disabled={!fullscreen.supported}
+              aria-label={fsLabel}
+              aria-pressed={fullscreen.isFullscreen}
+              title={
+                fullscreen.supported
+                  ? fsLabel
+                  : "Schermo intero non supportato dal browser"
+              }
+              data-action="fullscreen"
             >
-              Arresta
+              {fullscreen.isFullscreen ? (
+                <Minimize aria-hidden="true" />
+              ) : (
+                <Maximize aria-hidden="true" />
+              )}
             </Button>
-          )}
-        </div>
-        {/* Slot 3 — fullscreen: TSK-035 (US-020) sempre visibile come controllo
-            essenziale; disabilitato se l'API non è supportata. */}
-        <div className="sb-slot sb-slot-fullscreen" data-slot="fullscreen">
-          {/* TSK-144 — Fullscreen toggle = outline (azione secondaria). */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleFullscreenToggle}
-            disabled={!fullscreen.supported}
-            aria-label={fsLabel}
-            aria-pressed={fullscreen.isFullscreen}
-            title={
-              fullscreen.supported
-                ? fsLabel
-                : "Schermo intero non supportato dal browser"
-            }
-            data-action="fullscreen"
-          >
-            {fsLabel}
-          </Button>
+          </div>
         </div>
       </div>
       {error && (
-        <p className="text-xs text-muted-foreground" role="alert">
+        <p className="sd-type-body-medium m-0 w-full text-destructive" role="alert">
           {error}
         </p>
       )}
         </div>
-      {/* EP-021 — Save state sidebar su desktop (sotto lo schermo su mobile). */}
-      {saveService && (
-        <SaveStatePanel
-          className="save-panel-desktop"
-          engine={engine}
-          saveService={saveService}
-          romId={romId}
-          currentCore={currentCore}
-          isRunning={running}
-        />
-      )}
+        {/* Riquadro laterale da 360px su desktop, sotto lo schermo altrove. */}
+        {saveService ? (
+          <SaveStatePanel
+            className="save-panel-desktop min-w-0"
+            engine={engine}
+            saveService={saveService}
+            romId={romId}
+            currentCore={currentCore}
+            isRunning={running}
+          />
+        ) : (
+          aside
+        )}
       </div>
     </section>
   );

@@ -32,7 +32,7 @@ describe("Settings — Resa video (TSK-036 / US-021)", () => {
     );
     const scaleTrigger = screen.getByLabelText("Fattore di scala");
     const aspectTrigger = screen.getByLabelText("Aspect ratio");
-    expect(scaleTrigger).toHaveTextContent("2x");
+    expect(scaleTrigger).toHaveTextContent("Adatta");
     expect(aspectTrigger).toHaveTextContent("Originale");
 
     openSelect("Fattore di scala");
@@ -122,7 +122,7 @@ describe("Settings — Resa video (TSK-036 / US-021)", () => {
       />,
     );
     await waitFor(() => expect(port.load).toHaveBeenCalled());
-    expect(screen.getByLabelText("Fattore di scala")).toHaveTextContent("2x");
+    expect(screen.getByLabelText("Fattore di scala")).toHaveTextContent("Adatta");
     expect(screen.getByLabelText("Aspect ratio")).toHaveTextContent("Originale");
   });
 });

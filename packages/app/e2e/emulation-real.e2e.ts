@@ -28,7 +28,10 @@ test.describe("emulazione reale (WasmBoyEngine, GB)", () => {
     await uploadRom(page, romPath);
     await expect(page.getByText(romTitle)).toBeVisible();
     await page.getByText(romTitle).click();
-    await page.getByRole("button", { name: /avvia/i }).click();
+    // La ROM scelta in Libreria parte da sola (US-053): "Avvia" può già essere sparito.
+    await expect(page.locator(".sb-screen")).toHaveAttribute("data-state", "running", {
+      timeout: 30_000,
+    });
     // WasmBoyEngine crea un <canvas> nel viewport e avvia l'emulazione.
     await expect(page.locator(".sb-screen canvas")).toBeVisible({ timeout: 30_000 });
   });

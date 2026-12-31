@@ -1,25 +1,32 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ThemeSwitcher } from "./ThemeSwitcher";
+import { UI_THEMES, UI_THEME_LABELS } from "./useTheme";
 
-describe("ThemeSwitcher (EP-021)", () => {
-  it("mostra il tema corrente e il successivo nel toggle", () => {
+function open() {
+  fireEvent.keyDown(screen.getByRole("button", { name: /cambia tema/i }), { key: "Enter" });
+}
+
+describe("ThemeSwitcher", () => {
+  it("annuncia il tema corrente nel pulsante", () => {
     render(<ThemeSwitcher theme="cyberpunk" onThemeChange={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /CYBERPUNK/i })).toBeInTheDocument();
-    expect(screen.getByText("90S PARTY")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tema: Cyberpunk. Cambia tema" })).toBeInTheDocument();
   });
 
-  it("cicla verso 90s-party quando il tema è cyberpunk", () => {
-    const onThemeChange = vi.fn();
-    render(<ThemeSwitcher theme="cyberpunk" onThemeChange={onThemeChange} />);
-    fireEvent.click(screen.getByRole("button", { name: /CYBERPUNK/i }));
-    expect(onThemeChange).toHaveBeenCalledWith("90s-party");
+  it("elenca tutti i temi SoliDS e segna quello attivo", () => {
+    render(<ThemeSwitcher theme="dark" onThemeChange={vi.fn()} />);
+    open();
+    expect(screen.getAllByRole("menuitemradio").map((i) => i.textContent)).toEqual(
+      UI_THEMES.map((t) => UI_THEME_LABELS[t]),
+    );
+    expect(screen.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
   });
 
-  it("normalizza dark al pair cyberpunk/90s-party", () => {
+  it("applica il tema scelto", () => {
     const onThemeChange = vi.fn();
     render(<ThemeSwitcher theme="dark" onThemeChange={onThemeChange} />);
-    fireEvent.click(screen.getByRole("button", { name: /CYBERPUNK/i }));
-    expect(onThemeChange).toHaveBeenCalledWith("90s-party");
+    open();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Zoro" }));
+    expect(onThemeChange).toHaveBeenCalledWith("zoro");
   });
 });

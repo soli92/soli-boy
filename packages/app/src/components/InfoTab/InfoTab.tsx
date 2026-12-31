@@ -8,7 +8,7 @@ import { StoreComplianceNotice } from "../StoreComplianceNotice/StoreComplianceN
 
 export function InfoTab() {
   return (
-    <div className="flex flex-col gap-5 py-2" data-testid="info-tab">
+    <div className="flex flex-col gap-4" data-testid="info-tab">
       <PrivacyNotice variant="section" />
       <StoreComplianceNotice tone="warning" />
       <LegalNotice variant="card" />

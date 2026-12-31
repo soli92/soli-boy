@@ -2,6 +2,7 @@
 // EP-021 — Variante `card` per tab Info (parità prototipo EP-020).
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import pkg from "../../package.json";
 
@@ -35,22 +36,22 @@ export function LegalNotice({ className, variant = "inline" }: LegalNoticeProps)
         <CardHeader>
           <CardTitle>Note Legali</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 text-sm text-muted-foreground">
-          <p role="note" aria-label="Avviso legale" className="text-xs">
-            <i className="ti ti-info-circle" aria-hidden="true" /> {NOTICE_TEXT}
+        <CardContent className="flex flex-col gap-4 text-on-surface-variant">
+          <p role="note" aria-label="Avviso legale" className="m-0">
+            {NOTICE_TEXT}
           </p>
           <div>
-            <h3 className="text-sm font-semibold text-foreground mb-1">Licenza</h3>
-            <p className="text-xs leading-relaxed m-0">{LICENSE_TEXT}</p>
+            <h3 className="sd-type-title-small m-0 mb-1 text-on-surface">Licenza</h3>
+            <p className="m-0">{LICENSE_TEXT}</p>
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-foreground mb-1">Trademark</h3>
-            <p className="text-xs leading-relaxed m-0">{TRADEMARK_TEXT}</p>
+            <h3 className="sd-type-title-small m-0 mb-1 text-on-surface">Trademark</h3>
+            <p className="m-0">{TRADEMARK_TEXT}</p>
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-foreground mb-1">Versione</h3>
+            <h3 className="sd-type-title-small m-0 mb-1 text-on-surface">Versione</h3>
             <p
-              className="text-xs font-mono text-muted-foreground m-0"
+              className="m-0"
               data-testid="sb-app-version"
             >
               soli-boy v{pkg.version}
@@ -67,7 +68,7 @@ export function LegalNotice({ className, variant = "inline" }: LegalNoticeProps)
       role="note"
       aria-label="Avviso legale"
     >
-      <i className="ti ti-info-circle" aria-hidden="true" /> {NOTICE_TEXT}
+      <Info className="mr-1 inline size-4 align-text-bottom" aria-hidden="true" /> {NOTICE_TEXT}
     </p>
   );
 }

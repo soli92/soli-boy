@@ -25,19 +25,13 @@ test("manifest.webmanifest raggiungibile", async ({ page }) => {
   expect(body.icons?.length).toBeGreaterThanOrEqual(2);
 });
 
-test("logo Soli-boy visibile nella Library", async ({ page }) => {
+test("logo Soli-boy visibile in ogni sezione", async ({ page }) => {
   await page.goto("/");
   await waitForAppBoot(page);
-  // IA a 4 tab (increment 2): l'header con logo è dentro la tab Libreria.
+  // Il logo (TSK-046) vive nella shell, una volta sola: resta visibile cambiando sezione.
+  const logo = page.getByAltText("Soli-boy");
+  await expect(logo).toBeVisible();
   await page.getByRole("tab", { name: "Libreria" }).click();
-  // TSK-046 rende il logo come <img alt="Soli-boy"> (non un form control):
-  // getByAltText è il locator corretto; getByLabel è riservato ai form control.
-  // TSK-103 fix: il logo appare sia nell'app header (<h1>) sia nell'header della
-  // Library (TSK-046). Disambiguiamo cercando il logo dentro la sezione Library
-  // ([aria-label="Libreria giochi"]) che è la posizione canonica introdotta da
-  // TSK-046. Entrambe le istanze sono tecnicamente "nella Library" quando la tab
-  // Libreria è aperta, ma questo selettore è più preciso sul componente Library.
-  await expect(
-    page.locator('[aria-label="Libreria giochi"]').getByAltText("Soli-boy")
-  ).toBeVisible();
+  await expect(logo).toHaveCount(1);
+  await expect(logo).toBeVisible();
 });

@@ -75,27 +75,16 @@ async function gotoApp(page: Page): Promise<void> {
  *
  * Strategia:
  *   1. Naviga a Libreria (verifica navigazione effettiva).
- *   2. Torna a Play:
- *      - Portrait (width ≤ 639): keyboard nav ArrowLeft da Libreria.
- *        Il tab Play su portrait ha una limitazione di cliccabilità visiva pre-esistente
- *        (overflow justify-center su TabsList ~213px con 4 tab da ~272px totali) — issue
- *        separata dal fix US-105; ArrowLeft bypassa l'occlusione visiva (TSK-167).
- *      - Tutti gli altri viewport: click diretto su tab Play.
+ *   2. Torna a Play con un click reale, su ogni viewport.
  */
-async function navigateToPlayTab(page: Page, vpWidth: number): Promise<void> {
+async function navigateToPlayTab(page: Page): Promise<void> {
   await page.getByRole("tab", { name: "Libreria" }).click();
   await expect(
     page.getByTestId("panel-library"),
     "panel-library deve essere active prima di tornare su Play",
   ).toHaveAttribute("data-state", "active");
 
-  if (vpWidth <= 639) {
-    // Keyboard nav: ArrowLeft su Libreria attiva Play (primo tab a sinistra).
-    // activationMode="automatic" (default Radix) → attiva immediatamente.
-    await page.getByRole("tab", { name: "Libreria" }).press("ArrowLeft");
-  } else {
-    await page.getByRole("tab", { name: "Play" }).click();
-  }
+  await page.getByRole("tab", { name: "Play" }).click();
 }
 
 // ---------------------------------------------------------------------------
@@ -143,9 +132,7 @@ for (const vp of VIEWPORTS) {
     // .proto-root: marker EP-021/EP-020 Graphic Refactoring — assicura che la shell
     // React (solids components) sia presente su tutti i viewport.
     //
-    // ThemeSwitcher: fix TSK-166 (US-105) — su portrait (width < 640px) rimosso
-    // dall'header (hidden sm:block → display:none) e spostato in Settings accordion
-    // "Tema". Su tablet/landscape/desktop (width ≥ 640px) rimane nell'header (sm:block).
+    // ThemeSwitcher: nella shell a ogni larghezza (icona su compact/medium, con nome su desktop).
     // -----------------------------------------------------------------------
     test("S2 — marker .proto-root + ThemeSwitcher posizione", async ({ page }) => {
       await gotoApp(page);
@@ -156,20 +143,11 @@ for (const vp of VIEWPORTS) {
         `[${vp.name}] .proto-root deve essere attaccato al DOM (EP-021 regression guard)`,
       ).toBeAttached();
 
-      const headerSwitcher = page.locator("header .theme-switcher");
-      if (vp.width <= 639) {
-        // Mobile portrait: ThemeSwitcher assente dall'header (fix TSK-166)
-        await expect(
-          headerSwitcher,
-          `[${vp.name}] header .theme-switcher NON deve essere visibile (hidden sm:block, width=${vp.width}px < 640px)`,
-        ).not.toBeVisible();
-      } else {
-        // Tablet / landscape / desktop: ThemeSwitcher visibile nell'header
-        await expect(
-          headerSwitcher,
-          `[${vp.name}] header .theme-switcher deve essere visibile (sm:block attivo, width=${vp.width}px ≥ 640px)`,
-        ).toBeVisible();
-      }
+      // La shell SoliDS espone il selettore del tema a ogni larghezza.
+      await expect(
+        page.locator("header .theme-switcher"),
+        `[${vp.name}] header .theme-switcher deve essere visibile`,
+      ).toBeVisible();
     });
 
     // -----------------------------------------------------------------------
@@ -224,7 +202,7 @@ for (const vp of VIEWPORTS) {
         if (tab.id === "play") {
           // Play: naviga prima a Libreria poi torna a Play
           // (verifica navigazione effettiva + anti-regressione US-105 cliccabilità)
-          await navigateToPlayTab(page, vp.width);
+          await navigateToPlayTab(page);
           await expect(
             page.getByTestId("panel-play"),
             `[${vp.name}] panel-play deve avere data-state=active`,

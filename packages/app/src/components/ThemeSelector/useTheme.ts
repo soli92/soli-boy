@@ -3,9 +3,7 @@
 //
 // Engine-agnostico: il tema viene applicato impostando l'attributo
 // `data-theme` su `document.documentElement`; i token CSS (palette, accent,
-// scanline) provengono dal design system reale `@soli92/solids` (TSK-040) e
-// dall'app stylesheet `styles/solids-theme.css` (variante `90s-party` e
-// `cyberpunk`).
+// scanline) provengono dal design system reale `@soli92/solids` (TSK-040).
 //
 // Persistenza opzionale via `ThemePort`: l'adapter reale (IndexedDB `config`
 // store, chiave canonica `"ui-theme"`) è cablato dalla composizione applicativa
@@ -19,16 +17,42 @@ import { useCallback, useEffect, useState } from "react";
 import type { ThemePort } from "../../storage/port";
 
 /**
- * Temi UI supportati dall'app (US-036).
- * - `90s-party`: tema brand (default canonico). Identità rave/synthwave.
- * - `dark`: tema scuro neutro (legacy, già presente prima di TSK-040).
- * - `cyberpunk`: tema neon (fornito da `@soli92/solids` + override locale).
+ * Temi UI: tutti i 12 temi di `@soli92/solids`. `90s-party` è il tema brand e il
+ * default; gli altri seguono nell'ordine in cui compaiono nel selettore.
  *
- * Tipato come tuple `as const` per permettere ai consumer (ThemeSelector,
- * tests) di derivare il tipo dei valori senza duplicare l'elenco.
+ * Tuple `as const`: i consumer (selettori, test, e2e) derivano da qui il tipo.
  */
-export const UI_THEMES = ["90s-party", "dark", "cyberpunk"] as const;
+export const UI_THEMES = [
+  "90s-party",
+  "cyberpunk",
+  "dark",
+  "light",
+  "fantasy",
+  "steampunk",
+  "captain-america",
+  "ichigo",
+  "inuyasha",
+  "sasuke",
+  "vegeta",
+  "zoro",
+] as const;
 export type UiTheme = (typeof UI_THEMES)[number];
+
+/** Nomi user-facing dei temi. */
+export const UI_THEME_LABELS: Record<UiTheme, string> = {
+  "90s-party": "90's Party",
+  cyberpunk: "Cyberpunk",
+  dark: "Dark",
+  light: "Light",
+  fantasy: "Fantasy",
+  steampunk: "Steampunk",
+  "captain-america": "Captain America",
+  ichigo: "Ichigo",
+  inuyasha: "Inuyasha",
+  sasuke: "Sasuke",
+  vegeta: "Vegeta",
+  zoro: "Zoro",
+};
 
 /**
  * Default canonico del tema all'avvio (decisione brand ratificata dall'owner,
@@ -120,6 +144,13 @@ export function useTheme(port?: ThemePort): UseThemeResult {
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.setAttribute(DATA_THEME_ATTR, theme);
+    // Barra di stato di browser e PWA allineata alla superficie del tema.
+    const surface = getComputedStyle(document.documentElement)
+      .getPropertyValue("--sd-color-role-surface")
+      .trim();
+    if (surface) {
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", surface);
+    }
   }, [theme]);
 
   const setTheme = useCallback(

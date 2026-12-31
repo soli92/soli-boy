@@ -294,7 +294,7 @@ test("Test 4: layout portrait → .sb-touch-overlay ha padding-bottom (safe-area
   }
 
   // Verifica che la classe CSS `sb-touch-overlay` sia applicata e che la regola
-  // `padding-bottom` sia definita (dal foglio app-extra.css).
+  // `padding-bottom` sia definita (dal foglio app.css).
   // In Playwright headless Chromium, `env(safe-area-inset-bottom)` risolve a 0px
   // perché non c'è notch hardware — è il comportamento atteso e corretto per il browser.
   const paddingBottom = await overlay.evaluate((el) => {

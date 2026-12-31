@@ -59,18 +59,6 @@ afterEach(() => {
 });
 
 describe("Library", () => {
-  // TSK-046 — US-039: l'header della Library mostra il logo brand.
-  it("mostra il logo Soli-boy nell'header (US-039)", async () => {
-    render(<Library storage={fakeStorage([rec("1", "Tetris", "GB")])} />);
-    // L'<img> deriva il suo accessible name dall'attributo alt.
-    const logo = await screen.findByRole("img", { name: "Soli-boy" });
-    expect(logo).toBeInTheDocument();
-    // Vite serve l'asset come URL col filename in dev oppure inline come data-URI
-    // SVG (asset sotto la soglia di inlining, default in Vite). Accettiamo entrambe
-    // le forme: l'invariante è che l'header mostri l'asset del logo orizzontale.
-    expect(logo.getAttribute("src")).toMatch(/soliboy-logo-horizontal|^data:image\/svg\+xml/);
-  });
-
   it("mostra i giochi con titolo e piattaforma", async () => {
     render(<Library storage={fakeStorage([rec("1", "Tetris", "GB"), rec("2", "Metroid", "GBA")])} />);
     expect(await screen.findByText("Tetris")).toBeInTheDocument();

@@ -49,8 +49,8 @@ test.describe("EP-017 US-061 — run_a11y_scan TouchOverlay config (TSK-119)", (
       page.getByRole("heading", { name: /configurazione overlay touch/i }),
     ).toBeVisible();
 
-    const opacity = page.getByTestId("sb-touch-config-opacity");
-    await expect(opacity).toHaveAttribute("aria-label", "Opacità overlay");
+    const opacity = page.getByTestId("sb-touch-config-opacity").getByRole("slider");
+    await expect(opacity).toHaveAccessibleName("Opacità overlay");
 
     const results = await new AxeBuilder({ page })
       .include('[data-testid="sb-touch-config-panel"]')

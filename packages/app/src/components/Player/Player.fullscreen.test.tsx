@@ -124,8 +124,9 @@ describe("Player — Schermo intero (TSK-035 / US-020)", () => {
 
     const exitBtn = screen.getByRole("button", { name: /esci da schermo intero/i });
     expect(exitBtn).toHaveAttribute("aria-pressed", "true");
-    // WCAG 2.5.3 Label in Name: testo visibile e accessible name coincidono.
-    expect(exitBtn).toHaveTextContent(/esci da schermo intero/i);
+    // Controllo a sola icona: il nome accessibile descrive l'azione.
+    expect(exitBtn).toHaveAccessibleName(/esci da schermo intero/i);
+    expect(exitBtn.querySelector("svg")).toBeInTheDocument();
   });
 
   it("toggle ritorno: invoca exitFullscreen quando già in fullscreen", async () => {

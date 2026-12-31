@@ -1,6 +1,6 @@
 // TSK-003 — FileLoader: selettore file + drag & drop (US-001).
 // Carica una ROM fornita dall'utente e la importa via dominio (importRom, TSK-002).
-// UI su classi solids. Errore comprensibile su file non valido.
+// UI su componenti SoliDS. Errore comprensibile su file non valido.
 //
 // TSK-063 — Capacitor path: su mobile nativo l'elemento <input type="file">
 // apre il picker di sistema (inclusi provider cloud Google Drive/iCloud) e
@@ -12,7 +12,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { StoragePort } from "../../storage/port";
-import { importRom } from "../../domain/rom-library";
+import { useRomImport } from "./useRomImport";
 import {
   isCapacitorNative,
   readFileFromUri,
@@ -24,7 +24,9 @@ import {
 // stili del Button (variant="default"), evitando wrapper HTML extra e preservando
 // l'associazione nativa label↔input file (click sul label apre il picker).
 // L'input è sibling (non figlio) del label, linkato via `htmlFor="file-input"`.
+import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export interface FileLoaderProps {
   storage: StoragePort;
@@ -50,41 +52,15 @@ export interface FileLoaderProps {
   _filesystemApi?: CapacitorFilesystemApi | null;
 }
 
-/** Legge i primi byte per la conferma da contenuto, in modo difensivo (jsdom non ha Blob.arrayBuffer). */
-async function readHeader(file: Blob): Promise<Uint8Array | undefined> {
-  const head = file.slice(0, 0x100);
-  if (typeof head.arrayBuffer !== "function") return undefined;
-  try {
-    return new Uint8Array(await head.arrayBuffer());
-  } catch {
-    return undefined;
-  }
-}
-
 export function FileLoader({
   storage,
   onImported,
   registerUriHandler,
   _filesystemApi,
 }: FileLoaderProps) {
-  const [error, setError] = useState<string | null>(null);
+  const { importFile: handleFile, error, setError } = useRomImport(storage, onImported);
+  const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  async function handleFile(file: File) {
-    setError(null);
-    try {
-      const header = await readHeader(file);
-      const res = await importRom(file.name, file, storage, header);
-      if (res.ok) onImported?.(res.id);
-      else setError(res.reason);
-    } catch (err) {
-      // TSK-097 — Guard runtime inattesi (es. IDB closed, TypeError da storage).
-      // Senza questo wrap l'eccezione diventerebbe Promise rejected non gestita
-      // e l'utente non vedrebbe alcun feedback.
-      if (import.meta.env.DEV) console.error("FileLoader.handleFile:", err);
-      setError("Errore inatteso durante l'importazione — riprovare");
-    }
-  }
 
   // TSK-095 — Pattern "latest ref" per evitare stale closure.
   // Il handler URI è registrato nel parent al mount (listener Capacitor fuori
@@ -109,59 +85,69 @@ export function FileLoader({
   }, [registerUriHandler]);
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {/* TSK-145 — CTA "Carica ROM": Button asChild monta il <label> come Slot
-          Radix con gli stili del Button (variant="default"). Il click sul label
-          apre nativamente il picker file grazie all'attributo `htmlFor` che punta
-          all'`id` dell'input sibling (WAI-ARIA labelling standard). L'input è
-          `sr-only` (screen-reader only): invisibile visualmente ma raggiungibile
-          da AT e testabile tramite `getByLabelText("Carica ROM")` (l'aria-label
-          esplicito è preservato come fallback + doc a11y). */}
-      <Button asChild variant="default">
-        <label htmlFor="file-input">Carica ROM</label>
-      </Button>
-      <input
-        id="file-input"
-        ref={inputRef}
-        type="file"
-        aria-label="Carica ROM"
-        className="sr-only"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) void handleFile(f);
-        }}
-      />
+    <div className="flex flex-col gap-2">
+      <div className="flex items-stretch gap-3">
+        {/* L'input precede l'etichetta: `peer-focus-visible` porta sul pulsante
+            l'anello di focus dell'input, che è nascosto alla vista. */}
+        <input
+          id="file-input"
+          ref={inputRef}
+          type="file"
+          aria-label="Carica ROM"
+          className="peer sr-only"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void handleFile(f);
+            // Permette di ripetere l'import dello stesso file dopo un errore.
+            e.target.value = "";
+          }}
+        />
+        <Button
+          asChild
+          size="lg"
+          className="shrink-0 cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-focus-visible:outline-solid pointer-coarse:flex-1 medium:pointer-coarse:flex-none"
+        >
+          <label htmlFor="file-input">
+            <Upload aria-hidden="true" />
+            Carica ROM
+          </label>
+        </Button>
 
-      {/* TSK-145 — Dropzone: utility Tailwind sostituiscono `.sb-dropzone`.
-          `border-2 border-dashed border-border` = bordo tratteggiato con token
-          semantico solids; `focus-visible:ring-2 focus-visible:ring-ring` =
-          anello focus coerente col design system (equivalente all'outline
-          precedente). `role="button"`/`tabIndex`/`aria-label`/keyboard handler
-          preservati (invariante a11y: Enter/Space → apre picker, TSK-020). */}
-      <div
-        className="flex-1 min-h-16 flex items-center justify-center border-2 border-dashed border-border rounded-lg text-sm text-muted-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        role="button"
-        tabIndex={0}
-        aria-label="Trascina qui una ROM"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          const f = e.dataTransfer.files?.[0];
-          if (f) void handleFile(f);
-        }}
-        onKeyDown={(e) => {
-          // TSK-020 / REACT-A11Y-001: attivazione da tastiera → apre il selettore file.
-          if (e.key === "Enter" || e.key === " ") {
+        {/* Sui dispositivi touch non esiste il trascinamento: resta il pulsante. */}
+        <div
+          className={cn(
+            "motion-m3 sd-type-body-medium flex min-h-14 flex-1 cursor-pointer items-center justify-center rounded-corner-lg border-2 border-dashed border-outline px-4 text-center text-on-surface-variant focus-ring pointer-coarse:hidden",
+            dragging && "border-primary bg-primary-container text-primary-container-foreground",
+          )}
+          role="button"
+          tabIndex={0}
+          aria-label="Trascina qui una ROM"
+          onClick={() => inputRef.current?.click()}
+          onDragOver={(e) => {
             e.preventDefault();
-            inputRef.current?.click();
-          }
-        }}
-      >
-        Trascina qui una ROM
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            const f = e.dataTransfer.files?.[0];
+            if (f) void handleFile(f);
+          }}
+          onKeyDown={(e) => {
+            // TSK-020 / REACT-A11Y-001: attivazione da tastiera → apre il selettore file.
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+        >
+          Trascina qui una ROM
+        </div>
       </div>
 
       {error && (
-        <p className="text-xs text-muted-foreground" role="alert">
+        <p className="sd-type-body-medium m-0 text-destructive" role="alert">
           {error}
         </p>
       )}

@@ -47,8 +47,10 @@ test.describe("save/load state reale (WasmBoyEngine, GB)", () => {
     await expect(page.getByText(romTitle)).toBeVisible();
     await page.getByText(romTitle).click();
 
-    // Avvia l'emulazione reale.
-    await page.getByRole("button", { name: /avvia/i }).click();
+    // La ROM scelta in Libreria parte da sola (US-053): "Avvia" può già essere sparito.
+    await expect(page.locator(".sb-screen")).toHaveAttribute("data-state", "running", {
+      timeout: 30_000,
+    });
 
     // Attendi che il canvas WasmBoy sia visibile (emulazione avviata).
     await expect(page.locator(".sb-screen canvas")).toBeVisible({ timeout: 30_000 });
@@ -96,7 +98,10 @@ test.describe("save/load state reale (WasmBoyEngine, GB)", () => {
     await uploadRom(page, romPath);
     await expect(page.getByText(romTitle)).toBeVisible();
     await page.getByText(romTitle).click();
-    await page.getByRole("button", { name: /avvia/i }).click();
+    // La ROM scelta in Libreria parte da sola (US-053): "Avvia" può già essere sparito.
+    await expect(page.locator(".sb-screen")).toHaveAttribute("data-state", "running", {
+      timeout: 30_000,
+    });
     await expect(page.locator(".sb-screen canvas")).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(".sb-screen")).toHaveAttribute("data-state", "running", {
       timeout: 15_000,
@@ -136,7 +141,10 @@ test.describe("save/load state reale (WasmBoyEngine, GB)", () => {
     await uploadRom(page, romPath);
     await expect(page.getByText(romTitle)).toBeVisible();
     await page.getByText(romTitle).click();
-    await page.getByRole("button", { name: /avvia/i }).click();
+    // La ROM scelta in Libreria parte da sola (US-053): "Avvia" può già essere sparito.
+    await expect(page.locator(".sb-screen")).toHaveAttribute("data-state", "running", {
+      timeout: 30_000,
+    });
     await expect(page.locator(".sb-screen canvas")).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(".sb-screen")).toHaveAttribute("data-state", "running", {
       timeout: 15_000,

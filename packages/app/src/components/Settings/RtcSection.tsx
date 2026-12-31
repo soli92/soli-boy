@@ -140,12 +140,12 @@ export function RtcSection({ platform, bridge }: RtcSectionProps) {
     <AccordionItem value="rtc" data-testid="sb-rtc-section">
       <AccordionTrigger>Orologio interno (RTC) — data e ora</AccordionTrigger>
       <AccordionContent>
-        <p className="text-xs text-muted-foreground">
+        <p className="m-0 mb-4">
           Imposta l'orologio interno della cartuccia. Valori espressi nel fuso
           orario locale del dispositivo.
         </p>
         <div
-          className="grid grid-cols-2 gap-3"
+          className="grid grid-cols-2 gap-3 medium:grid-cols-3"
           aria-label="Impostazioni orologio interno RTC"
         >
           {FIELD_ORDER.map((field) => {
@@ -183,9 +183,10 @@ export function RtcSection({ platform, bridge }: RtcSectionProps) {
             );
           })}
         </div>
+        <div className="mt-4 flex flex-col gap-2 medium:flex-row">
         <Button
           type="button"
-          className="w-full mt-3"
+          className="h-12"
           onClick={handleSubmit}
           disabled={!allValid}
           aria-label="Imposta data e ora dell'orologio interno"
@@ -196,20 +197,21 @@ export function RtcSection({ platform, bridge }: RtcSectionProps) {
         <Button
           type="button"
           variant="outline"
-          className="w-full mt-2"
+          className="h-12"
           onClick={handleSyncToDevice}
           aria-label="Usa ora del dispositivo"
           data-testid="sb-rtc-sync-device"
         >
           Usa ora del dispositivo
         </Button>
+        </div>
         {confirmed && (
-          <p className="text-xs text-muted-foreground" role="status" data-testid="sb-rtc-confirmed">
+          <p className="m-0 mt-3 sd-type-body-medium text-on-surface-variant" role="status" data-testid="sb-rtc-confirmed">
             Orologio interno impostato.
           </p>
         )}
         {syncNotice && (
-          <p className="text-xs text-muted-foreground" role="status" data-testid="sb-rtc-sync-notice">
+          <p className="m-0 mt-3 sd-type-body-medium text-on-surface-variant" role="status" data-testid="sb-rtc-sync-notice">
             {syncNotice}
           </p>
         )}

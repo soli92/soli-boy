@@ -95,7 +95,7 @@ describe("Player", () => {
     expect(hud).toHaveTextContent("In pausa");
     const overlay = screen.getByTestId("pause-overlay");
     expect(overlay).toHaveAttribute("aria-hidden", "true");
-    expect(overlay).toHaveTextContent("⏸");
+    expect(overlay.querySelector("svg")).toBeInTheDocument();
 
     // Riprendi → overlay sparisce
     fireEvent.click(screen.getByRole("button", { name: /riprendi/i }));
@@ -512,5 +512,21 @@ describe("Player", () => {
       await screen.findByRole("button", { name: /riprendi/i });
       expect(slotOrder()).toEqual(expected);
     });
+  });
+
+  it("ignora un secondo Avvia mentre la ROM è ancora in caricamento", async () => {
+    const engine = fakeEngine();
+    let finishLoad = () => {};
+    const load = vi.fn(() => new Promise<void>((resolve) => (finishLoad = resolve)));
+    engine.load = load;
+    render(<Player engine={engine} rom={{ rom: new Blob(["x"]), core: "mgba" }} />);
+
+    const play = screen.getByRole("button", { name: /avvia/i });
+    fireEvent.click(play);
+    fireEvent.click(play);
+    finishLoad();
+
+    expect(await screen.findByRole("button", { name: /pausa/i })).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

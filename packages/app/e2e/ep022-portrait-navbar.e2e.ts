@@ -119,20 +119,8 @@ test.describe("EP-022 US-105 — Mobile portrait navbar fix (TSK-167)", () => {
           "panel-library deve essere active dopo click su Libreria",
         ).toHaveAttribute("data-state", "active");
 
-        // Torna su Play — era impossibile prima del fix (ThemeSwitcher overlay).
-        //
-        // NOTA: la TabsList usa `justify-content: center` (shadcn default) + `overflow-x: auto`.
-        // Con 4 tab che totalizzano ~272px su un nav di ~213px, il tab "Play" (primo)
-        // viene posizionato ~59px a sinistra del container, geometricamente sotto il logo
-        // (bug CSS pre-esistente separato dal fix TSK-166: la cliccabilità visiva del tab
-        // Play è compromessa dall'overflow con justify-center, indipendentemente dal fix
-        // ThemeSwitcher — segnalato separatamente).
-        // Usiamo Radix keyboard navigation (ArrowLeft su Libreria → Play) per testare il
-        // meccanismo di stato Radix Tabs indipendentemente dall'occlusione visiva del logo.
-        // Con activationMode="automatic" (default Radix), ArrowLeft attiva immediatamente il tab.
-        await page
-          .getByRole("tab", { name: "Libreria" })
-          .press("ArrowLeft");
+        // Torna su Play con un tocco reale: era impossibile prima del fix.
+        await page.getByRole("tab", { name: "Play" }).click();
         await expect(
           page.getByTestId("panel-play"),
           "panel-play deve essere active dopo click su Play",
@@ -140,75 +128,41 @@ test.describe("EP-022 US-105 — Mobile portrait navbar fix (TSK-167)", () => {
       });
 
       // -----------------------------------------------------------------------
-      // Assertion 3: ThemeSwitcher ASSENTE dall'header su mobile
-      // Fix TSK-166: `hidden sm:block` → display:none su <640px.
+      // Assertion 3: ThemeSwitcher nell'header anche su mobile, come sola icona.
+      // I tab stanno nella barra in basso, quindi non può più coprirli (US-105).
       // -----------------------------------------------------------------------
-      test("3. ThemeSwitcher NON visibile nell'header su mobile (hidden sm:block)", async ({
+      test("3. ThemeSwitcher visibile nell'header su mobile, senza coprire i tab", async ({
         page,
       }) => {
         await gotoApp(page);
         await setTheme(page, theme);
 
-        const headerSwitcher = page.locator("header .theme-switcher");
-        await expect(
-          headerSwitcher,
-          "header .theme-switcher deve essere display:none su viewport < 640px (hidden sm:block)",
-        ).not.toBeVisible();
+        const switcher = page.locator("header .theme-switcher");
+        await expect(switcher).toBeVisible();
+        const switcherBox = (await switcher.boundingBox())!;
+        const tablistBox = (await page
+          .getByRole("tablist", { name: "Sezioni app" })
+          .boundingBox())!;
+        expect(switcherBox.height).toBeGreaterThanOrEqual(44);
+        expect(switcherBox.x + switcherBox.width).toBeLessThanOrEqual(390);
+        expect(switcherBox.y + switcherBox.height).toBeLessThanOrEqual(tablistBox.y);
       });
 
       // -----------------------------------------------------------------------
-      // Assertion 4: ThemeSwitcher PRESENTE in Settings accordion "Tema" su mobile
-      // Fix TSK-166: AccordionItem con `block sm:hidden` → display:block su <640px.
-      // L'accordion "Tema" è chiuso di default; apriamo il trigger prima di assertire.
+      // Assertion 4: il tema si cambia davvero dal menu su mobile
       // -----------------------------------------------------------------------
-      test('4. ThemeSwitcher accessibile in Settings accordion "Tema" su mobile', async ({
-        page,
-      }) => {
+      test("4. il menu tema applica la scelta su mobile", async ({ page }) => {
         await gotoApp(page);
-        await setTheme(page, theme);
-
-        // Naviga in Impostazioni
-        await page.getByRole("tab", { name: "Impostazioni" }).click();
-        await expect(
-          page.getByTestId("panel-settings"),
-          "panel-settings deve essere visibile",
-        ).toBeVisible({ timeout: 5_000 });
-
-        // AccordionItem "Tema" visibile solo su mobile (block sm:hidden).
-        // Il trigger Radix è un <button> con il testo "Tema — cambio rapido".
-        // Usiamo regex /^Tema — cambio rapido$/ per corrispondenza esatta e resilienza
-        // a futuri refactoring (pattern già adottato per "Info" in questo file).
-        const temaTrigger = page.getByRole("button", { name: /^Tema — cambio rapido$/ });
-        await expect(
-          temaTrigger,
-          'Accordion trigger "Tema" deve essere visibile su mobile (block sm:hidden)',
-        ).toBeVisible();
-
-        // Apri accordion se chiuso (default: chiuso, non è in defaultValue=["video"])
-        const state = await temaTrigger.getAttribute("data-state");
-        if (state !== "open") {
-          await temaTrigger.click();
-        }
-
-        // ThemeSwitcher deve essere visibile nel contenuto Settings (area principale)
-        await expect(
-          page.locator(".sb-app-main .theme-switcher"),
-          ".theme-switcher deve essere visibile in .sb-app-main dopo apertura accordion Tema",
-        ).toBeVisible();
+        await page.getByRole("button", { name: /cambia tema/i }).click();
+        await page.getByRole("menuitemradio", { name: "Zoro", exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", "zoro");
       });
 
       // -----------------------------------------------------------------------
       // Assertion 5: Tablist non collassato — bounding-box assertion
       //
-      // Il layout header è flex-row (logo e tablist affiancati): la verifica
-      // "no overlay" si misura sulla LARGHEZZA del tablist, non sull'asse y.
-      //
-      // Pre-fix: ThemeSwitcher (~198px, white-space:nowrap) nel flex-row dell'header
-      // consumava ~330px su 350px disponibili → il nav (flex:1) era compresso a ~8px
-      // → i tab non erano visibili né cliccabili.
-      //
-      // Post-fix: ThemeSwitcher rimosso dal header su mobile → nav prende l'intero
-      // spazio residuo (≥ 100px su 390px viewport) → tab visibili e cliccabili.
+      // Pre-fix il ThemeSwitcher comprimeva il tablist a ~8px. Ora il tablist è la
+      // barra in basso e occupa la larghezza del viewport.
       // -----------------------------------------------------------------------
       test("5. tablist non collassato — larghezza adeguata post-fix (bounding-box)", async ({
         page,
@@ -217,10 +171,10 @@ test.describe("EP-022 US-105 — Mobile portrait navbar fix (TSK-167)", () => {
         await setTheme(page, theme);
 
         const tablist = page.getByRole("tablist", { name: "Sezioni app" });
-        const logoBox = await page.locator(".sb-title--logo").boundingBox();
+        const logoBox = await page.locator("header img.sb-logo").boundingBox();
         const tablistBox = await tablist.boundingBox();
 
-        expect(logoBox, ".sb-title--logo deve essere nel DOM").not.toBeNull();
+        expect(logoBox, "logo deve essere nel DOM").not.toBeNull();
         expect(tablistBox, "tablist deve essere nel DOM").not.toBeNull();
 
         // Il nav deve avere larghezza adeguata per mostrare i 4 tab.

@@ -13,8 +13,7 @@
 //   per coerenza con l'AC US-016 ("creare un save state durante l'esecuzione").
 //   Caricare richiede comunque un engine "pronto" (idem, l'engine deve avere una
 //   ROM caricata): il gate dell'UI è lo stesso (running).
-// - Niente design system improvvisato: usa solo classi `sb-*` / `sd-*` definite
-//   in `styles/solids-theme.css` (sezione "player" / utilities flex/gap).
+// - Solo componenti e ruoli SoliDS.
 // - A11y: la sezione è una region etichettata `aria-label="Save state"`; ogni
 //   bottone ha un aria-label esplicito che cita lo slot ("Salva nello slot N",
 //   "Carica slot N", "Elimina slot N") perché il label visibile è breve.
@@ -30,7 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-// TSK-144 (EP-020 Wave B P1) — solids Button (shadcn-ui).
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -244,78 +243,83 @@ export function SaveStatePanel({
       data-supported={String(supported)}
       data-disabled={String(disabled)}
     >
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
-          Save state
-        </CardTitle>
+      <CardHeader>
+        <CardTitle>Save state</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
       {disabledReason && (
-        <p className="text-xs text-muted-foreground" data-testid="sb-savestate-disabled-note">
+        <p className="m-0 text-on-surface-variant" data-testid="sb-savestate-disabled-note">
           {disabledReason}
         </p>
       )}
-      <ul className="sb-keymap" aria-label="Slot save state">
+      <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Slot save state">
         {slotList.map((slot) => {
           const rec = latestBySlot.get(slot);
-          const slotLabel = `Slot ${slot + 1}`;
           const occupied = rec !== undefined;
           return (
-            <li key={slot} className="flex items-center gap-2">
-              <span className="sb-key" aria-hidden="true">
-                {slotLabel}
-              </span>
-              {/* TSK-144 — Slot Save/Load = outline sm; Delete = ghost icon
-                  con icona Tabler ti-trash (aria-label preserva l'etichetta
-                  descrittiva per AT, l'icona è puramente decorativa). */}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleSave(slot)}
-                disabled={disabled || busy}
-                aria-label={`Salva nello slot ${slot + 1}`}
-                data-testid={`sb-savestate-save-${slot}`}
-              >
-                Salva
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => (rec ? handleLoad(rec) : undefined)}
-                disabled={disabled || busy || !occupied || !currentCore}
-                aria-label={`Carica slot ${slot + 1}`}
-                data-testid={`sb-savestate-load-${slot}`}
-              >
-                Carica
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => (rec ? requestDelete(rec) : undefined)}
-                disabled={disabled || busy || !occupied}
-                aria-label={`Elimina slot ${slot + 1}`}
-                data-testid={`sb-savestate-delete-${slot}`}
-              >
-                <i className="ti ti-trash" aria-hidden="true" />
-              </Button>
-              <span
-                className="text-xs text-muted-foreground"
-                data-testid={`sb-savestate-meta-${slot}`}
-              >
-                {occupied
-                  ? new Date(rec!.createdAt).toLocaleString()
-                  : "vuoto"}
-              </span>
+            <li
+              key={slot}
+              className="flex flex-col gap-2 rounded-corner-md bg-surface-container-highest p-3"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="sd-type-title-small text-on-surface">{`Slot ${slot + 1}`}</span>
+                <span
+                  className="sd-type-body-small text-on-surface-variant"
+                  data-testid={`sb-savestate-meta-${slot}`}
+                >
+                  {occupied
+                    ? new Date(rec.createdAt).toLocaleString([], {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })
+                    : "vuoto"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="tonal"
+                  className="flex-1"
+                  onClick={() => handleSave(slot)}
+                  disabled={disabled || busy}
+                  aria-label={`Salva nello slot ${slot + 1}`}
+                  data-testid={`sb-savestate-save-${slot}`}
+                >
+                  Salva
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => (rec ? handleLoad(rec) : undefined)}
+                  disabled={disabled || busy || !occupied || !currentCore}
+                  aria-label={`Carica slot ${slot + 1}`}
+                  data-testid={`sb-savestate-load-${slot}`}
+                >
+                  Carica
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => (rec ? requestDelete(rec) : undefined)}
+                  disabled={disabled || busy || !occupied}
+                  aria-label={`Elimina slot ${slot + 1}`}
+                  data-testid={`sb-savestate-delete-${slot}`}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </div>
             </li>
           );
         })}
       </ul>
       {message && (
         <p
-          className="text-xs text-muted-foreground"
+          className={cn(
+            "m-0",
+            message.kind === "error" ? "text-destructive" : "text-on-surface-variant",
+          )}
           role={message.kind === "error" ? "alert" : "status"}
           data-testid="sb-savestate-message"
         >

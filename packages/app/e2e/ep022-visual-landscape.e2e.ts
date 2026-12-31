@@ -107,7 +107,7 @@ test.describe("EP-022 US-107 — Mobile landscape visual oracle (TSK-171)", () =
   // -----------------------------------------------------------------------
   // A1: ThemeSwitcher visibile nell'header su landscape (844px > 640px → sm:block)
   // -----------------------------------------------------------------------
-  test("A1 — ThemeSwitcher IS visibile nell'header su landscape (sm:block attivo a 844px)", async ({
+  test("A1 — ThemeSwitcher visibile nell'header su landscape", async ({
     page,
   }) => {
     await gotoApp(page);
@@ -159,10 +159,10 @@ test.describe("EP-022 US-107 — Mobile landscape visual oracle (TSK-171)", () =
 
     const tablistBox = await tablist.boundingBox();
     expect(tablistBox, "tablist deve essere nel DOM").not.toBeNull();
-    expect(
-      tablistBox!.width,
-      `tablist.width (${tablistBox!.width}px) deve essere > 100px su landscape`,
-    ).toBeGreaterThan(100);
+    // Rail verticale: larga 96px, i quattro tab impilati senza uscire dal viewport.
+    expect(tablistBox!.width).toBeGreaterThanOrEqual(80);
+    expect(tablistBox!.height).toBeGreaterThanOrEqual(4 * 44);
+    expect(tablistBox!.y + tablistBox!.height).toBeLessThanOrEqual(LANDSCAPE.height);
   });
 
   // -----------------------------------------------------------------------
@@ -224,16 +224,17 @@ test.describe("EP-022 US-107 — Mobile landscape visual oracle (TSK-171)", () =
                   sbScreenBox.height,
                   ".sb-screen non deve collassare a 0px height",
                 ).toBeGreaterThan(0);
-                // Tablist non sovrapposto al Player: il tablist deve terminare
-                // prima del bordo superiore dello screen, oppure il tablist deve essere
-                // al di sopra (y inferiore). Su layout con nav in alto, tablistBox.y < sbScreenBox.y.
-                // Verifica minima: non completa sovrapposizione.
-                const tablistBottom = tablistBox!.y + tablistBox!.height;
-                const screenTop = sbScreenBox.y;
+                // La navigazione (rail laterale su landscape) non deve coprire lo schermo.
+                const t = tablistBox!;
+                const overlaps =
+                  t.x < sbScreenBox.x + sbScreenBox.width &&
+                  sbScreenBox.x < t.x + t.width &&
+                  t.y < sbScreenBox.y + sbScreenBox.height &&
+                  sbScreenBox.y < t.y + t.height;
                 expect(
-                  tablistBottom,
-                  `Tablist bottom (${tablistBottom}px) non deve superare lo screen top (${screenTop}px) di più di 10px`,
-                ).toBeLessThanOrEqual(screenTop + 10);
+                  overlaps,
+                  `Tablist ${JSON.stringify(t)} sovrapposto allo schermo ${JSON.stringify(sbScreenBox)}`,
+                ).toBe(false);
               }
             }
           }

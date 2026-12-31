@@ -388,10 +388,7 @@ function configFocusTarget(testId: string): HTMLElement {
     const opacity = sliderThumb("sb-touch-config-opacity");
     opacity.focus();
     expect(opacity).toHaveFocus();
-    expect(screen.getByTestId("sb-touch-config-opacity")).toHaveAttribute(
-      "aria-label",
-      "Opacità overlay",
-    );
+    expect(opacity).toHaveAccessibleName("Opacità overlay");
   });
 
   it("TSK-119: tutti gli slider hanno aria-label e ruolo slider", () => {
@@ -409,8 +406,7 @@ function configFocusTarget(testId: string): HTMLElement {
     ];
 
     for (const { testId, label } of sliders) {
-      expect(screen.getByTestId(testId)).toHaveAttribute("aria-label", label);
-      expect(sliderThumb(testId)).toBeInTheDocument();
+      expect(sliderThumb(testId)).toHaveAccessibleName(label);
     }
   });
 

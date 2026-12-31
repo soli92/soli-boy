@@ -192,37 +192,15 @@ for (const vp of VIEWPORTS) {
     });
 
     // -----------------------------------------------------------------------
-    // S4: Posizione ThemeSwitcher
-    //
-    // TARGET (post-TSK-166):
-    //   mobile-portrait  → ThemeSwitcher NON nell'header (spostato sotto)
-    //   altri viewport   → ThemeSwitcher nell'header (comportamento attuale)
-    //
-    // PRE-TSK-166: .theme-switcher è sempre dentro .sb-app-header.
-    // Il test per mobile-portrait è marcato fixme perché codifica il TARGET.
+    // S4: ThemeSwitcher nella shell a ogni larghezza
     // -----------------------------------------------------------------------
-    if (vp.name === "mobile-portrait") {
-      // TSK-166 done: ThemeSwitcher spostato fuori dall'header su mobile-portrait
-      // via `hidden sm:block` (display:none <640px). Rimosso test.fixme().
-      test(
-        "S4 — ThemeSwitcher NON nell'header su mobile-portrait (post-TSK-166)",
-        async ({ page }) => {
-          await gotoApp(page);
-          await expect(
-            page.locator(".sb-app-header .theme-switcher"),
-            "Su mobile-portrait (post-TSK-166): .theme-switcher NON deve essere nell'header (hidden sm:block)",
-          ).not.toBeVisible();
-        },
-      );
-    } else {
-      test("S4 — ThemeSwitcher visibile nell'header", async ({ page }) => {
-        await gotoApp(page);
-        await expect(
-          page.locator(".sb-app-header .theme-switcher"),
-          `Su ${vp.name}: .theme-switcher deve essere visibile nell'header`,
-        ).toBeVisible();
-      });
-    }
+    test("S4 — ThemeSwitcher visibile nell'header", async ({ page }) => {
+      await gotoApp(page);
+      await expect(
+        page.locator(".sb-app-header .theme-switcher"),
+        `Su ${vp.name}: .theme-switcher deve essere visibile nell'header`,
+      ).toBeVisible();
+    });
 
     // -----------------------------------------------------------------------
     // S5: Touch target WCAG 2.5.5 — nessun elemento interattivo < 44px
